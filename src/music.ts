@@ -1,0 +1,132 @@
+import { z } from "zod";
+
+const catalogue = {
+  Em: [0, 2, 2, 0, 0, 0],
+  C: [null, 3, 2, 0, 1, 0],
+  G: [3, 2, 0, 0, 0, 3],
+  D: [null, null, 0, 2, 3, 2],
+  Am: [null, 0, 2, 2, 1, 0],
+  B7: [null, 2, 1, 2, 0, 2],
+  A: [null, 0, 2, 2, 2, 0],
+  E: [0, 2, 2, 1, 0, 0],
+  Dm: [null, null, 0, 2, 3, 1],
+  Fmaj7: [null, null, 3, 2, 1, 0],
+};
+export type Chord = keyof typeof catalogue;
+export const chords = Object.keys(catalogue) as Chord[];
+export const tuning = [40, 45, 50, 55, 59, 64];
+export const shapeId = (symbol: Chord) => `${symbol.toLowerCase()}-open`;
+export const frets = (symbol: Chord) => [...catalogue[symbol]];
+export const tabString = (index: number) => 6 - index;
+export const notes = (symbol: Chord) =>
+  frets(symbol).flatMap((f, i) => (f === null ? [] : [tuning[i] + f]));
+const id = z.string().min(1);
+const barSchema = z
+  .object({ id, symbol: z.enum(chords), shapeId: id })
+  .refine(
+    (b) => b.shapeId === shapeId(b.symbol),
+    "Unknown or mismatched shape ID",
+  );
+export const projectSchema = z.object({
+  schemaVersion: z.literal(1, { error: "Unsupported project version" }),
+  id,
+  title: z.string().trim().min(1).max(100),
+  revision: z.int().positive(),
+  bpm: z.int().min(40).max(200),
+  meter: z.tuple([z.literal(4), z.literal(4)]),
+  tuning: z
+    .array(z.int())
+    .refine((v) => v.join() === tuning.join(), "Expected standard tuning"),
+  bars: z
+    .array(barSchema)
+    .max(16)
+    .refine(
+      (b) => new Set(b.map((x) => x.id)).size === b.length,
+      "Duplicate bar IDs",
+    ),
+});
+export type Project = z.infer<typeof projectSchema>;
+export function bar(symbol: Chord, id: string = crypto.randomUUID()) {
+  return { id, symbol, shapeId: shapeId(symbol) };
+}
+export function fresh(): Project {
+  return {
+    schemaVersion: 1,
+    id: crypto.randomUUID(),
+    title: "Untitled idea",
+    revision: 1,
+    bpm: 96,
+    meter: [4, 4],
+    tuning,
+    bars: [],
+  };
+}
+export function example(): Project {
+  return {
+    ...fresh(),
+    id: "demo",
+    title: "Find an ending",
+    bars: [bar("Em", "a"), bar("C", "b"), bar("G", "c")],
+  };
+}
+export function backup(p: Project) {
+  return {
+    ...p,
+    catalogueVersion: 1,
+    shapes: Object.fromEntries(p.bars.map((b) => [b.shapeId, frets(b.symbol)])),
+  };
+}
+const fileSchema = projectSchema.safeExtend({
+  catalogueVersion: z.literal(1),
+  shapes: z.record(id, z.array(z.int().min(0).max(24).nullable()).length(6)),
+});
+export function restore(data: unknown) {
+  const file = fileSchema.parse(data);
+  for (const b of file.bars)
+    if (
+      JSON.stringify(file.shapes[b.shapeId]) !== JSON.stringify(frets(b.symbol))
+    )
+      throw Error(`Invalid frets for ${b.symbol}`);
+  return projectSchema.parse(file);
+}
+export function parseEntry(text: string) {
+  return text
+    .trim()
+    .split(/\s+/)
+    .map((token) => {
+      const chord = chords.find((c) => c.toLowerCase() === token.toLowerCase());
+      if (!chord)
+        throw Error(
+          `Unsupported chord: ${token}. Choose a chord from the palette.`,
+        );
+      return chord;
+    });
+}
+export function compile(p: Project) {
+  const { bars, bpm } = projectSchema.parse(p);
+  const seconds = 4 * 480 * (60 / bpm / 480);
+  return {
+    duration: bars.length * seconds,
+    events: bars.map((b, i) => ({
+      at: i * seconds,
+      duration: seconds,
+      notes: notes(b.symbol),
+    })),
+  };
+}
+export function keys(p: Project) {
+  if (!p.bars.length) return [];
+  const tones = new Set(
+    p.bars.flatMap((b) => notes(b.symbol).map((n) => n % 12)),
+  );
+  const names = "C D♭ D E♭ E F F♯ G A♭ A B♭ B".split(" ");
+  return names.flatMap((name, i) => {
+    const scale = [0, 2, 4, 5, 7, 9, 11].map((n) => (i + n) % 12);
+    return [...tones].every((t) => scale.includes(t))
+      ? [
+          `${name} major`,
+          `${["A", "B♭", "B", "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯"][i]} minor`,
+        ]
+      : [];
+  });
+}

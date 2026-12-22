@@ -1,0 +1,722 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  AudioLines,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  FileUp,
+  GitCompareArrows,
+  Minus,
+  Pencil,
+  Play,
+  Plus,
+  Redo2,
+  Repeat2,
+  Square,
+  Trash2,
+  Undo2,
+  Volume2,
+  X,
+  ArrowRight,
+  KeyboardMusic,
+} from "lucide-react";
+import { Transport } from "./audio";
+import {
+  backup,
+  bar,
+  chords,
+  example,
+  frets,
+  keys,
+  parseEntry,
+  restore,
+  type Chord,
+  type Project,
+} from "./music";
+
+function Diagram({ symbol }: { symbol: Chord }) {
+  return (
+    <svg
+      className="diagram"
+      viewBox="0 0 160 148"
+      role="img"
+      aria-label={`${symbol}, low E to high E: ${frets(symbol)
+        .map((f) => f ?? "muted")
+        .join(", ")}`}
+    >
+      {[0, 1, 2, 3, 4].map((i) => (
+        <path
+          key={i}
+          d={`M15 ${28 + i * 28}h130`}
+          stroke="currentColor"
+          strokeWidth={i ? 1 : 5}
+        />
+      ))}
+      {frets(symbol).map((f, i) => (
+        <g key={i} transform={`translate(${15 + i * 26},0)`}>
+          <path d="M0 28v112" stroke="currentColor" strokeWidth={2 - i * 0.2} />
+          {f === null ? (
+            <path
+              d="M-5 5l10 10m0-10L-5 15"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+          ) : f === 0 ? (
+            <circle
+              cy="10"
+              r="5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+          ) : (
+            <circle cy={14 + f * 28} r="10" fill="currentColor" />
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function Strings() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="strings"
+      viewBox="0 0 400 200"
+      preserveAspectRatio="none"
+    >
+      {["#8872ed", "#7760db", "#ad81e5", "#f08485", "#f6a450", "#e6b54d"].map(
+        (color, i) => (
+          <g key={i} transform={`translate(0 ${i * 13})`}>
+            <path
+              d={`M0 ${178 - i * 3} C120 ${180 - i * 6} 134 ${-60 + i * 17} 252 ${48 + i * 4} S380 78 430 -30`}
+              fill="none"
+              stroke={color}
+              strokeWidth="3"
+            />
+            <circle
+              cx="252"
+              cy={48 + i * 4}
+              r={i === 1 || i === 4 ? 9 : 0}
+              fill={color}
+            />
+          </g>
+        ),
+      )}
+      <path
+        fill="#342852"
+        d="M135 26q1 18 16 19-15 2-16 20-2-18-17-20 15-1 17-19M323 26q2 10 10 11-9 1-10 12-1-11-10-12 9-1 10-11M200 134q1 12 12 13-11 1-12 14-1-13-12-14 11-1 12-13"
+      />
+    </svg>
+  );
+}
+
+function download(p: Project) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(backup(p), null, 2)], {
+      type: "application/json",
+    }),
+  );
+  a.download = p.title + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function App({
+  initial,
+  save,
+}: {
+  initial: Project;
+  save?: (p: Project) => Promise<unknown>;
+}) {
+  const [p, set] = useState(initial),
+    [past, history] = useState<Project[]>([]),
+    [future, redoStack] = useState<Project[]>([]);
+  const [status, report] = useState(
+    !save ? "Unsaved" : initial.bars.length ? "Saved locally" : "Local only",
+  );
+  const [audio] = useState(() => new Transport()),
+    [current, mark] = useState(-1),
+    [loop, repeat] = useState(true),
+    [volume, adjust] = useState(0.7);
+  const [selected, select] = useState(0),
+    [replace, replacing] = useState(false),
+    [entry, type] = useState(""),
+    [error, warn] = useState("");
+  const [preview, propose] = useState<Chord>(),
+    [comparing, compare] = useState(false);
+  const upload = useRef<HTMLInputElement>(null),
+    palette = useRef<HTMLButtonElement>(null);
+  const bars = p.bars,
+    n = bars.length,
+    full = n === 16,
+    symbol = bars[selected]?.symbol ?? "Em";
+  const candidates = keys(p);
+  useEffect(() => () => audio.close(), [audio]);
+  useEffect(() => {
+    if (p === initial || !save) return;
+    let active = true;
+    report("Saving…");
+    save(p).then(
+      () => {
+        if (active) report("Saved locally");
+      },
+      () => {
+        if (active) report("Unsaved");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [p, initial, save]);
+  function stop() {
+    audio.stop();
+    mark(-1);
+    compare(false);
+  }
+  function play(ending?: Chord) {
+    warn("");
+    mark(0);
+    compare(!!ending);
+    if (ending) repeat(true);
+    audio
+      .play(
+        ending ? { ...p, bars: [...bars, bar(ending)] } : p,
+        ending ? true : loop,
+        volume,
+        mark,
+      )
+      .catch(() => {
+        stop();
+        warn(
+          "Audio could not start. Allow sound in your browser and press Play again.",
+        );
+      });
+  }
+  function change(next: Project, index = selected, edit = true) {
+    stop();
+    warn("");
+    propose(undefined);
+    replacing(false);
+    if (edit) {
+      history([...past, p]);
+      redoStack([]);
+    }
+    select(Math.max(0, Math.min(index, next.bars.length - 1)));
+    set({ ...next, revision: Math.max(p.revision + 1, next.revision) });
+  }
+  function undo() {
+    if (past.length) {
+      history(past.slice(0, -1));
+      redoStack([...future, p]);
+      change(past.at(-1)!, selected, false);
+    }
+  }
+  function redo() {
+    if (future.length) {
+      history([...past, p]);
+      redoStack(future.slice(0, -1));
+      change(future.at(-1)!, selected, false);
+    }
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+      if (e.key === "Escape") {
+        stop();
+        replacing(false);
+      }
+      if (e.code === "Space" && e.target === document.body && n) {
+        e.preventDefault();
+        if (current < 0) play();
+        else stop();
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  function add(list: Chord[]) {
+    if (n + list.length > 16) {
+      warn("A progression can have at most 16 bars.");
+      return;
+    }
+    change(
+      { ...p, bars: [...bars, ...list.map((c) => bar(c))] },
+      n + list.length - 1,
+    );
+  }
+  function move(to: number) {
+    const copy = bars.slice();
+    copy.splice(to, 0, ...copy.splice(selected, 1));
+    change({ ...p, bars: copy }, to);
+  }
+  function tempo(value: number) {
+    if (
+      Number.isInteger(value) &&
+      value >= 40 &&
+      value <= 200 &&
+      value !== p.bpm
+    )
+      change({ ...p, bpm: value });
+  }
+  const focusPalette = () => palette.current?.focus();
+  return (
+    <>
+      <header>
+        <div className="wrap row">
+          <strong>
+            <AudioLines size={31} strokeWidth={3} />
+            Riffy
+          </strong>
+          <i />
+          <label className="title">
+            <input
+              aria-label="Project title"
+              key={p.title}
+              maxLength={100}
+              defaultValue={p.title}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              onBlur={(e) => {
+                const title = e.target.value.trim();
+                e.target.value = title || p.title;
+                if (title && title !== p.title) change({ ...p, title });
+              }}
+            />
+            <Pencil size={15} />
+          </label>
+          <small className="saved">
+            {status === "Saved locally" && <Check />}
+            {status}
+          </small>
+          <div className="row files">
+            <button aria-label="Import" onClick={() => upload.current?.click()}>
+              <FileUp />
+              <span>Import</span>
+            </button>
+            <button aria-label="Export" onClick={() => download(p)}>
+              <Download />
+              <span>Export</span>
+            </button>
+          </div>
+          <input
+            type="file"
+            hidden
+            ref={upload}
+            accept=".json"
+            aria-label="Open backup"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              e.target.value = "";
+              try {
+                change(restore(JSON.parse(await file.text())), 0);
+                type("");
+              } catch {
+                warn(
+                  "Invalid or unsupported Riffy backup. Your idea is unchanged.",
+                );
+              }
+            }}
+          />
+        </div>
+      </header>
+      <main className="wrap">
+        {status === "Unsaved" && (
+          <p role="alert">
+            Unsaved. Export a backup before leaving.{" "}
+            <button onClick={() => download(p)}>Export JSON</button>
+          </p>
+        )}
+        <section className="transport row">
+          <button className="primary" disabled={!n} onClick={() => play()}>
+            <Play fill="currentColor" />
+            Play
+          </button>
+          <button aria-label="Stop" title="Stop (Esc)" onClick={stop}>
+            <Square fill="currentColor" />
+          </button>
+          <button
+            aria-label="Loop"
+            aria-pressed={loop}
+            onClick={() => {
+              repeat(!loop);
+              audio.loop(!loop);
+            }}
+          >
+            <Repeat2 />
+            <span>Loop</span>
+          </button>
+          <i />
+          <div className="row tempo">
+            <button
+              aria-label="Slower"
+              disabled={p.bpm === 40}
+              onClick={() => tempo(p.bpm - 1)}
+            >
+              <Minus />
+            </button>
+            <label>
+              <input
+                key={p.bpm}
+                type="number"
+                min="40"
+                max="200"
+                defaultValue={p.bpm}
+                aria-label="Tempo"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                onBlur={(e) => {
+                  tempo(+e.target.value);
+                  e.target.value = String(p.bpm);
+                }}
+              />{" "}
+              BPM
+            </label>
+            <button
+              aria-label="Faster"
+              disabled={p.bpm === 200}
+              onClick={() => tempo(p.bpm + 1)}
+            >
+              <Plus />
+            </button>
+          </div>
+          <b className="meter">4/4</b>
+          <small className="now">
+            {current < 0
+              ? "Stopped"
+              : `${comparing ? "Preview · " : ""}Bar ${current + 1}`}
+          </small>
+          <label className="row volume">
+            <Volume2 />
+            <input
+              aria-label="Volume"
+              type="range"
+              value={volume}
+              step=".01"
+              max="1"
+              onChange={(e) => {
+                adjust(+e.target.value);
+                audio.volume(+e.target.value);
+              }}
+            />
+          </label>
+        </section>
+        {error && (
+          <p role="alert">
+            {error}
+            <button aria-label="Dismiss" onClick={() => warn("")}>
+              <X />
+            </button>
+          </p>
+        )}
+        <div className="layout">
+          <div className="editor">
+            <section>
+              <div className="row heading">
+                <h2>Progression</h2>
+                <small>{n} / 16 bars</small>
+                <div className="row tools">
+                  <button
+                    title="Undo"
+                    aria-label="Undo"
+                    disabled={!past.length}
+                    onClick={undo}
+                  >
+                    <Undo2 />
+                  </button>
+                  <button
+                    title="Redo"
+                    aria-label="Redo"
+                    disabled={!future.length}
+                    onClick={redo}
+                  >
+                    <Redo2 />
+                  </button>
+                  <i />
+                  <button
+                    disabled={!n}
+                    onClick={() => change({ ...p, bars: [] })}
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+              {!n ? (
+                <div className="empty">
+                  <Strings />
+                  <h1>Start a progression</h1>
+                  <p>Pick chords below or start with Em, C and G.</p>
+                  <button onClick={() => change(example(), 0)}>
+                    Try an example <ArrowRight />
+                  </button>
+                </div>
+              ) : (
+                <div className="bars">
+                  {bars.map((b, i) => (
+                    <button
+                      key={b.id}
+                      className="bar"
+                      data-chord={b.symbol}
+                      aria-label={`Bar ${i + 1}: ${b.symbol}`}
+                      aria-pressed={selected === i}
+                      aria-current={current === i}
+                      onClick={() => {
+                        select(i);
+                        replacing(false);
+                      }}
+                    >
+                      <small>{String(i + 1).padStart(2, "0")}</small>
+                      {current === i && <AudioLines />}
+                      <b>{b.symbol}</b>
+                      <Diagram symbol={b.symbol} />
+                    </button>
+                  ))}
+                  {preview ? (
+                    <button
+                      className="more bar"
+                      aria-current={current === n}
+                      onClick={() => play(preview)}
+                    >
+                      <small>Preview</small>
+                      {current === n && <AudioLines />}
+                      <b>{preview}</b>
+                      <Diagram symbol={preview} />
+                    </button>
+                  ) : (
+                    n % 4 !== 0 && (
+                      <button
+                        className="more"
+                        onClick={() => {
+                          replacing(false);
+                          focusPalette();
+                        }}
+                      >
+                        <Plus />
+                        Add bar
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </section>
+            <section>
+              <div className="row heading">
+                <h2>Chord palette</h2>
+                {n > 0 && (
+                  <div className="row mode">
+                    <button
+                      aria-pressed={!replace}
+                      onClick={() => replacing(false)}
+                    >
+                      Add
+                    </button>
+                    <button
+                      aria-pressed={replace}
+                      onClick={() => replacing(true)}
+                    >
+                      Replace bar {selected + 1}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="palette">
+                {chords.map((c, i) => (
+                  <button
+                    key={c}
+                    ref={i === 0 ? palette : null}
+                    data-chord={c}
+                    disabled={full && !replace}
+                    onClick={() =>
+                      replace
+                        ? change({
+                            ...p,
+                            bars: bars.map((b, j) =>
+                              j === selected ? bar(c, b.id) : b,
+                            ),
+                          })
+                        : add([c])
+                    }
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  try {
+                    const list = parseEntry(entry);
+                    add(list);
+                    if (n + list.length <= 16) type("");
+                  } catch (err) {
+                    warn((err as Error).message);
+                  }
+                }}
+              >
+                <KeyboardMusic />
+                <input
+                  aria-label="Type chords"
+                  placeholder="Type chords, e.g. Em C G D"
+                  value={entry}
+                  onChange={(e) => type(e.target.value)}
+                />
+                <button disabled={!entry.trim() || full}>
+                  Add chords <Plus />
+                </button>
+              </form>
+            </section>
+          </div>
+          <aside>
+            <section className="inspector">
+              <div className="row">
+                <h2>Chord shape</h2>
+                <small>{n ? `Bar ${selected + 1}` : "Example"}</small>
+              </div>
+              <div className="shape" data-chord={symbol}>
+                <b>{symbol}</b>
+                <Diagram symbol={symbol} />
+                <div className="numbers">
+                  {frets(symbol).map((f, i) => (
+                    <span key={i}>{f ?? "×"}</span>
+                  ))}
+                </div>
+              </div>
+              <p>Low E → High E</p>
+              <small>× muted &nbsp; · &nbsp; 0 open</small>
+              {n > 0 && (
+                <div className="row actions">
+                  {(
+                    [
+                      [
+                        "Move left",
+                        <ChevronLeft />,
+                        () => move(selected - 1),
+                        !selected,
+                      ],
+                      [
+                        "Move right",
+                        <ChevronRight />,
+                        () => move(selected + 1),
+                        selected === n - 1,
+                      ],
+                      [
+                        "Duplicate",
+                        <Copy />,
+                        () => {
+                          const copy = bars.slice();
+                          copy.splice(selected + 1, 0, bar(symbol));
+                          change({ ...p, bars: copy }, selected + 1);
+                        },
+                        full,
+                      ],
+                      [
+                        "Remove",
+                        <Trash2 />,
+                        () =>
+                          change({
+                            ...p,
+                            bars: bars.filter((_, i) => i !== selected),
+                          }),
+                        false,
+                      ],
+                    ] as const
+                  ).map(([name, icon, fn, disabled]) => (
+                    <button
+                      key={name}
+                      title={name}
+                      aria-label={name}
+                      disabled={disabled}
+                      onClick={fn}
+                    >
+                      {icon}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+            <section>
+              <h2>Possible keys</h2>
+              {candidates.length > 0 && (
+                <div className="keys">
+                  {candidates.map((k) => (
+                    <span key={k}>{k}</span>
+                  ))}
+                </div>
+              )}
+              <p>
+                {!n
+                  ? "Add chords to see which keys fit."
+                  : candidates.length
+                    ? "These keys share your chord tones. Listen for which chord feels like home."
+                    : "No major or natural minor key fits every note. Trust your ear."}
+              </p>
+            </section>
+          </aside>
+        </div>
+        <section className="compare">
+          <div className="row">
+            <GitCompareArrows />
+            <h2>Compare endings</h2>
+          </div>
+          <p>
+            {full
+              ? "Remove a bar to try an ending."
+              : !n
+                ? "Add a chord to start comparing endings."
+                : "Choose a last chord to hear the loop return to bar one."}
+          </p>
+          <div className="row choices">
+            {chords.map((c) => (
+              <button
+                disabled={!n || full}
+                key={c}
+                aria-label={`Preview ${c}`}
+                aria-pressed={preview === c}
+                onClick={() => {
+                  propose(c);
+                  play(c);
+                }}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          {preview && (
+            <div className="row decision">
+              <button onClick={() => play()}>Play original</button>
+              <button onClick={() => play(preview)}>Play with {preview}</button>
+              <button className="primary" onClick={() => add([preview])}>
+                Apply {preview}
+              </button>
+              <button
+                onClick={() => {
+                  stop();
+                  propose(undefined);
+                }}
+              >
+                Reject
+              </button>
+            </div>
+          )}
+        </section>
+      </main>
+    </>
+  );
+}
