@@ -1,6 +1,4 @@
-import { compile, type Project } from "./music";
-
-import { loadNotes, render, type Sound } from "./guitar";
+import { schedule, type NoteSequence, type Schedule } from "./timing";
 
 export class Transport {
   private ctx?: AudioContext;
@@ -30,12 +28,11 @@ export class Transport {
     if (this.source) this.source.loop = value;
   }
   async play(
-    p: Project,
+    sequence: NoteSequence,
     loop: boolean,
     volume: number,
-    position: (index: number) => void,
-    sound: Sound,
-    fallback: (active: boolean) => void,
+    position: (tick: number) => void,
+    prepare: (score: Schedule) => Promise<(ctx: BaseAudioContext) => AudioBuffer>,
   ) {
     this.stop();
     const generation = this.generation;
@@ -57,12 +54,10 @@ export class Transport {
     }
     if (generation !== this.generation) return;
     if (ctx.state !== "running") throw Error("Audio suspended");
-    const score = compile(p);
-    const bank = await loadNotes(score, sound.guitar).catch(() => undefined);
+    const render = await prepare(schedule(sequence));
     if (generation !== this.generation) return;
-    fallback(!bank);
     const source = ctx.createBufferSource();
-    source.buffer = render(ctx, score, sound, this.looping, bank);
+    source.buffer = render(ctx);
     source.loop = this.looping;
     source.connect(this.gain).connect(ctx.destination);
     const start = ctx.currentTime;
@@ -77,7 +72,7 @@ export class Transport {
     this.source = source;
     const show = () => {
       const fraction = ((ctx.currentTime - start) % duration) / duration;
-      position(Math.floor(fraction * score.events.length));
+      position(fraction * sequence.lengthTicks);
       this.frame = requestAnimationFrame(show);
     };
     show();

@@ -26,11 +26,13 @@ import {
 } from "lucide-react";
 import { Transport } from "./audio";
 import { Teacher } from "./TeacherPanel";
-import { defaults, guitars, type Sound } from "./guitar";
+import { defaults, guitarOutput, guitars, type Sound } from "./guitar";
+import { ticksPerBeat } from "./timing";
 import {
   backup,
   bar,
   chords,
+  compile,
   example,
   frets,
   keys,
@@ -174,7 +176,6 @@ export function App({
   useEffect(() => {
     if (p === initial || !save) return;
     let active = true;
-    report("Saving…");
     save(p).then(
       () => {
         if (active) report("Saved locally");
@@ -211,17 +212,17 @@ export function App({
     mark(0);
     compare(!!ending);
     repeat(shouldLoop);
+    const project = ending ? { ...p, bars: [...bars, bar(ending)] } : p;
     audio
       .play(
-        ending ? { ...p, bars: [...bars, bar(ending)] } : p,
+        compile(project, settings.strum, shouldLoop),
         shouldLoop,
         volume,
-        (index) => {
-          if (index < 0) clearTimeout(pending.current);
-          mark(index);
+        (tick) => {
+          if (tick < 0) clearTimeout(pending.current);
+          mark(Math.floor(tick / (p.meter[0] * ticksPerBeat)));
         },
-        settings,
-        setFallback,
+        guitarOutput(settings, setFallback),
       )
       .catch(() => {
         stop();
@@ -240,6 +241,7 @@ export function App({
       redoStack([]);
     }
     select(Math.max(0, Math.min(index, next.bars.length - 1)));
+    if (save) report("Saving…");
     set({ ...next, revision: Math.max(p.revision + 1, next.revision) });
   }
   function undo() {

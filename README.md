@@ -43,7 +43,7 @@ In a second terminal:
 | --- | --- |
 | `npm run typecheck` | passed, no diagnostics |
 | `npm run lint` | passed, no findings |
-| `npm test` | passed, 14 tests in 4 files |
+| `npm test` | passed, 16 tests in 5 files |
 | `npm run build` | passed, Vite warned about the inline sample bundle size and Lucide's `use client` directives |
 | `npm run e2e` | passed, 8 Chromium journeys against a fresh production build |
 
@@ -55,11 +55,13 @@ In a second terminal:
 | 0 | 0, 2.5, 5, 7.5 second starts and 10 second cycle across 20 calculated loops | passed |
 | 0 | Invalid frets, unknown shapes and zero BPM rejected; restart, stop and remount cleanup | passed |
 | 0 | Chromium generated a non-silent ten-second buffer and marked bars 1–4 twice | passed |
+| 0 | Plain MIDI 48 and 55 through the same transport with fake output: starts at 0 and 2.5 s, lengths 0.625 and 0.3125 s, loop at 5 s including silence, Stop disconnects the buffer | passed |
 | 0 | A person heard both passes, checked highlight alignment and immediate silence on Stop | untested |
 | 1 | Em C G includes G major and E minor; single chords show multiple possibilities | passed |
 | 1 | D, Am and B7 previews, rejection, apply once, undo, redo and reload at 97 BPM | passed |
 | 1 | B7 remains available with no exact key; Fmaj7 is distinct and F rejects the whole entry | passed |
 | 1 | Clean-context JSON round trip preserves events; malformed and future files leave work intact; failed save offers export | passed |
+| 1 | Pre-change v1 Em C G backup re-exports unchanged and preserves all 17 strummed pitches, attacks and durations at 96 BPM | passed |
 | 1 | Keyboard editing and comparison in a 390 px Chromium viewport without model access | passed |
 | 1 | Player feedback and physical device listening | untested |
 | 1.5 | Strum timing, open-string overlap, damping, all three sampled voices offline after page load, sliders, reset and fallback recovery | passed |
@@ -68,12 +70,16 @@ In a second terminal:
 | 2 | Mock follow-up retains B7, Hint conceals solutions, and previews, tempo changes and apply send no teacher requests | passed |
 | 2 | Repeated chords, ambiguous keys, shape limits, invalid IDs, duplicates, late edits, double apply, timeout, missing key and offline playback | passed |
 | 2 | OpenAI SDK with simulated provider responses, including invalid selection fallback | passed |
-| 2 | Live provider turn without a configured credential | blocked |
+| 2 | Live provider teaching turn (separate from model access and mock checks) | untested |
 | 2 | Player assessment of clarity, physical playability, audible differences and independent variation | untested |
 
 ## Implementation notes
 
-`src/music.ts` owns the versioned catalogue, validation, timing, backup and key matching. Backups carry the used shapes and reject mismatches rather than changing the sound. `src/audio.ts` plays a single Web Audio buffer. The audio clock repeats it; animation frames only read position.
+`src/music.ts` keeps version 1 bars and shapes as the editable guitar part. `backup` and `restore` still check the catalogue and frets. `compile` resolves tuning, strum and damping into timed pitches. Key matching uses the same voicings and `keysForPitches` accepts pitches alone. The teacher still checks guitar fingerings and revisions before offering edits.
+
+`src/timing.ts` converts a `NoteSequence` at 480 ticks per beat into seconds. Its explicit length preserves trailing silence. `src/App.tsx` passes that sequence and `guitarOutput` to `Transport.play` in `src/audio.ts` for both previews and ordinary playback. Web Audio loops one rendered buffer; animation frames only read position. Stop invalidates pending loads and silences the whole buffer.
+
+Keep one implicit guitar part through phase 4. Separate clip content from placement in phase 5. Wait for simultaneous parts before adding tracks or routing, and for a second workspace before generalising teacher actions.
 
 `src/guitar.ts` renders the strums using [FluidR3 samples](public/guitar-credits.txt) from Frank Wen via MIDI.js Soundfonts, licensed under [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). Vite embeds 20 MP3s per guitar so changing instruments works offline after loading. Samples are indexed by pitch, not separate recordings of every string and fret. Notes decay after roughly three seconds, so slower tempos can leave space before the next chord. If decoding fails, Riffy offers synth playback and retries on Play.
 

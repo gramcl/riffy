@@ -40,6 +40,7 @@ test("keyboard at 390px: enter, compare, save, reload and restore in clean stora
   await press("Undo");
   await expect(page.locator(".bar")).toHaveCount(3);
   await press("Redo");
+  await expect(page.getByLabel("Bar 4: B7")).toBeVisible();
   await expect(page.locator(".saved")).toHaveText("Saved locally");
   await page.reload();
   await expect(page.getByLabel("Tempo")).toHaveValue("97");

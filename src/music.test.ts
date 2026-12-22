@@ -11,6 +11,7 @@ import {
   restore,
   tabString,
 } from "./music";
+import { schedule } from "./timing";
 
 test("open shapes include only and all chord tones, in string order", () => {
   expect(notes("Em")).toEqual([40, 47, 52, 55, 59, 64]);
@@ -34,9 +35,10 @@ test("open shapes include only and all chord tones, in string order", () => {
 test("absolute starts over 20 ten-second loops", () => {
   const p = example();
   p.bars.push(bar("D"));
-  const { duration, events } = compile(p);
+  const { duration, events } = schedule(compile(p));
+  const starts = [...new Set(events.map((e) => e.at))];
   for (let i = 0; i < 20; i++)
-    expect(events.map((e) => i * duration + e.at)).toEqual(
+    expect(starts.map((at) => i * duration + at)).toEqual(
       [0, 2.5, 5, 7.5].map((t) => 10 * i + t),
     );
 });

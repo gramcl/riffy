@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { secondsPerTick, ticksPerBeat, type NoteSequence } from "./timing.ts";
 
 const catalogue = {
   Em: [0, 2, 2, 0, 0, 0],
@@ -18,8 +19,13 @@ export const tuning = [40, 45, 50, 55, 59, 64];
 export const shapeId = (symbol: Chord) => `${symbol.toLowerCase()}-open`;
 export const frets = (symbol: Chord) => [...catalogue[symbol]];
 export const tabString = (index: number) => 6 - index;
+function voices(shape: (number | null)[], tuning: number[]) {
+  return shape.flatMap((fret, string) =>
+    fret === null ? [] : [{ fret, string, pitch: tuning[string] + fret }],
+  );
+}
 export const notes = (symbol: Chord) =>
-  frets(symbol).flatMap((f, i) => (f === null ? [] : [tuning[i] + f]));
+  voices(frets(symbol), tuning).map((v) => v.pitch);
 const id = z.string().min(1);
 const barSchema = z
   .object({ id, symbol: z.enum(chords), shapeId: id })
@@ -102,24 +108,39 @@ export function parseEntry(text: string) {
       return chord;
     });
 }
-export function compile(p: Project) {
-  const { bars, bpm } = projectSchema.parse(p);
-  const seconds = 4 * 480 * (60 / bpm / 480);
+export function compile(p: Project, strum = 0, loop = false): NoteSequence {
+  const { bars, bpm, tuning, meter } = projectSchema.parse(p);
+  const barTicks = meter[0] * ticksPerBeat;
+  // Strum spread and ringing are physical times, independent of tempo.
+  const tick = secondsPerTick(bpm);
+  const shapes = bars.map((b) => frets(b.symbol));
   return {
-    duration: bars.length * seconds,
-    events: bars.map((b, i) => ({
-      at: i * seconds,
-      duration: seconds,
-      notes: notes(b.symbol),
-      frets: frets(b.symbol),
-    })),
+    bpm,
+    lengthTicks: bars.length * barTicks,
+    notes: shapes.flatMap((shape, index) => {
+      const next = shapes[index + 1] ?? (loop ? shapes[0] : undefined);
+      return voices(shape, tuning).map(({ fret, string, pitch }, attack) => {
+        const delay = (attack * strum) / 5000 / tick;
+        const rings = fret === 0 && next?.[string] === 0;
+        return {
+          pitch,
+          startTick: index * barTicks + delay,
+          durationTicks: barTicks - delay + (rings ? 0.22 / tick : 0),
+          release: rings ? 0.22 : next?.[string] === null ? 0.035 : 0.085,
+          level:
+            (1 - string * 0.035) *
+            (1 + 0.04 * Math.sin(index * 7 + string * 3)),
+        };
+      });
+    }),
   };
 }
 export function keys(p: Pick<Project, "bars">) {
-  if (!p.bars.length) return [];
-  const tones = new Set(
-    p.bars.flatMap((b) => notes(b.symbol).map((n) => n % 12)),
-  );
+  return keysForPitches(p.bars.flatMap((b) => notes(b.symbol)));
+}
+export function keysForPitches(pitches: readonly number[]) {
+  if (!pitches.length) return [];
+  const tones = new Set(pitches.map((n) => n % 12));
   const names = "C D♭ D E♭ E F F♯ G A♭ A B♭ B".split(" ");
   return names.flatMap((name, i) => {
     const scale = [0, 2, 4, 5, 7, 9, 11].map((n) => (i + n) % 12);

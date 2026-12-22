@@ -1,4 +1,4 @@
-import type { compile } from "./music";
+import type { Schedule } from "./timing";
 
 export const guitars = {
   acoustic: "Steel-string",
@@ -17,7 +17,6 @@ export const defaults: Sound = {
   room: 24,
   strum: 60,
 };
-type Score = ReturnType<typeof compile>;
 const rate = 24000;
 const files = import.meta.glob<string>("./samples/*/*.mp3", {
   eager: true,
@@ -49,8 +48,8 @@ async function decode(url: string) {
   return pcm;
 }
 
-export async function loadNotes(score: Score, guitar: Sound["guitar"]) {
-  const pitches = new Set(score.events.flatMap((e) => e.notes));
+async function loadNotes(score: Schedule, guitar: Sound["guitar"]) {
+  const pitches = new Set(score.events.map((e) => e.pitch));
   const bank = new Map<number, Float32Array>();
   await Promise.all(
     [...pitches].map(async (pitch) => {
@@ -69,27 +68,14 @@ export async function loadNotes(score: Score, guitar: Sound["guitar"]) {
   return bank;
 }
 
-export function strokes(score: Score, strum: number, loop: boolean) {
-  return score.events.flatMap((event, index) => {
-    const next =
-      score.events[index + 1] ?? (loop ? score.events[0] : undefined);
-    let note = 0;
-    return event.frets.flatMap((fret, string) => {
-      if (fret === null) return [];
-      const pitch = event.notes[note];
-      const at = event.at + (note++ * strum) / 5000;
-      const rings = fret === 0 && next?.frets[string] === 0;
-      const end = event.at + event.duration + (rings ? 0.22 : 0);
-      const release = rings
-        ? 0.22
-        : next?.frets[string] === null
-          ? 0.035
-          : 0.085;
-      const level =
-        (1 - string * 0.035) * (1 + 0.04 * Math.sin(index * 7 + string * 3));
-      return [{ pitch, at, end, release, level }];
-    });
-  });
+export function guitarOutput(sound: Sound, fallback: (active: boolean) => void) {
+  return async (score: Schedule) => {
+    const bank = await loadNotes(score, sound.guitar).catch(() => undefined);
+    return (ctx: BaseAudioContext) => {
+      fallback(!bank);
+      return render(ctx, score, sound, bank);
+    };
+  };
 }
 
 function synth(pitch: number, length: number) {
@@ -138,20 +124,15 @@ function finish(pcm: Float32Array, { tone, room }: Sound, trim: number) {
       Math.min(1, i / 24, (pcm.length - 1 - i) / 96);
 }
 
-export function render(
+function render(
   ctx: BaseAudioContext,
-  score: Score,
+  score: Schedule,
   sound: Sound,
-  loop: boolean,
   bank?: Map<number, Float32Array>,
 ) {
   const buffer = ctx.createBuffer(1, Math.round(score.duration * rate), rate);
   const pcm = buffer.getChannelData(0);
-  for (const { pitch, at, end, release, level } of strokes(
-    score,
-    sound.strum,
-    loop,
-  )) {
+  for (const { pitch, at, end, release = 0.085, level } of score.events) {
     const start = Math.round(at * rate);
     const length = Math.round(end * rate) - start;
     const sample = bank?.get(pitch) ?? synth(pitch, length);
