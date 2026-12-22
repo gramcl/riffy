@@ -111,6 +111,7 @@ export function compile(p: Project) {
       at: i * seconds,
       duration: seconds,
       notes: notes(b.symbol),
+      frets: frets(b.symbol),
     })),
   };
 }

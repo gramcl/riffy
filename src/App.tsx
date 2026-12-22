@@ -8,6 +8,8 @@ import {
   Download,
   FileUp,
   GitCompareArrows,
+  Guitar,
+  RotateCcw,
   Minus,
   Pencil,
   Play,
@@ -23,6 +25,7 @@ import {
   KeyboardMusic,
 } from "lucide-react";
 import { Transport } from "./audio";
+import { defaults, guitars, type Sound } from "./guitar";
 import {
   backup,
   bar,
@@ -143,6 +146,9 @@ export function App({
     [current, mark] = useState(-1),
     [loop, repeat] = useState(true),
     [volume, adjust] = useState(0.7);
+  const [sound, setSound] = useState(defaults);
+  const [fallback, setFallback] = useState(false);
+  const pending = useRef<number | undefined>(undefined);
   const [selected, select] = useState(0),
     [replace, replacing] = useState(false),
     [entry, type] = useState(""),
@@ -156,7 +162,13 @@ export function App({
     full = n === 16,
     symbol = bars[selected]?.symbol ?? "Em";
   const candidates = keys(p);
-  useEffect(() => () => audio.close(), [audio]);
+  useEffect(
+    () => () => {
+      clearTimeout(pending.current);
+      audio.close();
+    },
+    [audio],
+  );
   useEffect(() => {
     if (p === initial || !save) return;
     let active = true;
@@ -174,21 +186,40 @@ export function App({
     };
   }, [p, initial, save]);
   function stop() {
+    clearTimeout(pending.current);
     audio.stop();
     mark(-1);
     compare(false);
   }
-  function play(ending?: Chord) {
+  function updateSound(next: Sound, slider = false) {
+    setSound(next);
+    clearTimeout(pending.current);
+    if (current < 0) return;
+    const restart = () => play(comparing ? preview : undefined, next, loop);
+    if (slider) pending.current = window.setTimeout(restart, 180);
+    else restart();
+  }
+  function play(
+    ending?: Chord,
+    settings = sound,
+    shouldLoop = !!ending || loop,
+  ) {
+    clearTimeout(pending.current);
     warn("");
     mark(0);
     compare(!!ending);
-    if (ending) repeat(true);
+    repeat(shouldLoop);
     audio
       .play(
         ending ? { ...p, bars: [...bars, bar(ending)] } : p,
-        ending ? true : loop,
+        shouldLoop,
         volume,
-        mark,
+        (index) => {
+          if (index < 0) clearTimeout(pending.current);
+          mark(index);
+        },
+        settings,
+        setFallback,
       )
       .catch(() => {
         stop();
@@ -425,6 +456,62 @@ export function App({
             </button>
           </p>
         )}
+        <section className="sound" aria-label="Guitar sound">
+          <div className="voices row" role="group" aria-label="Guitar">
+            <Guitar />
+            {(Object.keys(guitars) as Sound["guitar"][]).map((guitar) => (
+              <button
+                key={guitar}
+                aria-pressed={sound.guitar === guitar}
+                onClick={() => updateSound({ ...sound, guitar })}
+              >
+                {guitars[guitar]}
+              </button>
+            ))}
+          </div>
+          <div className="mix row">
+            {(
+              [
+                ["tone", "Tone", "Warm", "Bright"],
+                ["room", "Room", "Dry", "Spacious"],
+                ["strum", "Strum", "Tight", "Loose"],
+              ] as const
+            ).map(([key, label, low, high]) => (
+              <label key={key}>
+                <b>{label}</b>
+                <output>
+                  {sound[key]}
+                  {key === "strum" ? " ms" : "%"}
+                </output>
+                <input
+                  aria-label={label}
+                  aria-valuetext={`${sound[key]}${key === "strum" ? " milliseconds" : " percent"}, ${low} to ${high}`}
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={sound[key]}
+                  onChange={(e) =>
+                    updateSound({ ...sound, [key]: +e.target.value }, true)
+                  }
+                />
+                <small>{low}</small>
+                <small>{high}</small>
+              </label>
+            ))}
+            <button
+              aria-label="Reset sound"
+              title="Reset sound"
+              onClick={() => updateSound(defaults)}
+            >
+              <RotateCcw />
+            </button>
+          </div>
+          {fallback && current >= 0 && (
+            <small role="status">
+              Guitar samples unavailable. Using the synth. Press Play to retry.
+            </small>
+          )}
+        </section>
         <div className="layout">
           <div className="editor">
             <section>
@@ -716,6 +803,11 @@ export function App({
             </div>
           )}
         </section>
+        <footer>
+          <a href="/guitar-credits.txt" target="_blank" rel="noreferrer">
+            Guitar samples: FluidR3 by Frank Wen · CC BY 3.0 US
+          </a>
+        </footer>
       </main>
     </>
   );

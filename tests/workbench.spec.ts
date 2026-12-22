@@ -49,13 +49,11 @@ test("keyboard at 390px: enter, compare, save, reload and restore in clean stora
   const other = await browser.newPage({ baseURL });
   await other.goto("/");
   const load = (buffer: Buffer) =>
-    other
-      .getByLabel("Open backup")
-      .setInputFiles({
-        name: "test.json",
-        mimeType: "application/json",
-        buffer,
-      });
+    other.getByLabel("Open backup").setInputFiles({
+      name: "test.json",
+      mimeType: "application/json",
+      buffer,
+    });
   await load(file);
   await expect(other.getByLabel("Bar 4: B7")).toBeVisible();
   for (const bad of [
@@ -113,4 +111,84 @@ test("real audio buffer, restart, two passes, stop and reload", async ({
   await page.reload();
   await page.getByText("Play", { exact: true }).click();
   await expect(body).toHaveAttribute("data-live", "1");
+});
+
+test("three distinct sample banks work offline, including ending previews and sound reset", async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    let count = 0;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      const pcm = this.buffer!.getChannelData(0);
+      document.body.dataset.starts = String(++count);
+      document.body.dataset.peak = String(
+        pcm.reduce((m, s) => Math.max(m, Math.abs(s)), 0),
+      );
+      document.body.dataset.signature = String(
+        pcm.reduce((sum, s) => sum + s * s, 0),
+      );
+    };
+  });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.getByLabel("Type chords").fill("Em C G D Am B7 A E Dm");
+  await button("Add chords").click();
+  await context.setOffline(true);
+  const body = page.locator("body");
+  const signatures = [];
+  for (const name of [
+    "Preview Fmaj7",
+    "Clean electric",
+    "Overdriven",
+    "Reset sound",
+  ]) {
+    await button(name).click();
+    await expect(body).toHaveAttribute(
+      "data-starts",
+      String(signatures.length + 1),
+    );
+    await expect(page.getByText(/Using the synth/)).toHaveCount(0);
+    await expect(page.locator(".now")).toContainText("Preview");
+    const peak = Number(await body.getAttribute("data-peak"));
+    expect(peak).toBeGreaterThan(0.1);
+    expect(peak).toBeLessThan(1);
+    signatures.push(await body.getAttribute("data-signature"));
+  }
+  expect(new Set(signatures.slice(0, 3)).size).toBe(3);
+  expect(signatures[3]).toEqual(signatures[0]);
+  for (const [i, name] of ["Tone", "Room", "Strum"].entries()) {
+    await page.getByRole("slider", { name }).press("Home");
+    await expect(body).toHaveAttribute("data-starts", String(i + 5));
+    const signature = await body.getAttribute("data-signature");
+    expect(signature).not.toBe(signatures.at(-1));
+    signatures.push(signature);
+  }
+  await button("Reject").click();
+  await expect(page.locator(".bar")).toHaveCount(9);
+});
+
+test("failed sample decoding uses the synth and a retry restores the guitar", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const decode = OfflineAudioContext.prototype.decodeAudioData;
+    OfflineAudioContext.prototype.decodeAudioData = function () {
+      OfflineAudioContext.prototype.decodeAudioData = decode;
+      return Promise.reject(Error("decoder unavailable"));
+    };
+  });
+  await page.goto("/");
+  await page.getByText("Try an example").click();
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  await play.click();
+  const notice = page.getByText(/Using the synth/);
+  await expect(notice).toBeVisible();
+  await expect(page.locator(".now")).toHaveText("Bar 2");
+  await play.click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator(".now")).toHaveText("Bar 1");
 });

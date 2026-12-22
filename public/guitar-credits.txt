@@ -1,0 +1,13 @@
+Riffy guitar sample credits
+
+FluidR3 General MIDI SoundFont by Frank Wen, rendered for MIDI.js by
+the midi-js-soundfonts project (Gleitz and contributors).
+https://github.com/gleitz/midi-js-soundfonts/tree/gh-pages/FluidR3_GM
+
+Creative Commons Attribution 3.0 United States (CC BY 3.0 US)
+https://creativecommons.org/licenses/by/3.0/us/
+
+Riffy extracts 20 pitches each from acoustic_guitar_steel-mp3.js,
+electric_guitar_clean-mp3.js and overdriven_guitar-mp3.js. The bundled MP3s
+retain the original audio. At playback Riffy mixes to mono, resamples,
+adjusts levels and applies strumming, envelopes, tone and room effects.
