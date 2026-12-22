@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patternSchema, ringing } from "./groove.ts";
 import { secondsPerTick, ticksPerBeat, type NoteSequence } from "./timing.ts";
 
 const catalogue = {
@@ -28,7 +29,12 @@ export const notes = (symbol: Chord) =>
   voices(frets(symbol), tuning).map((v) => v.pitch);
 const id = z.string().min(1);
 const barSchema = z
-  .object({ id, symbol: z.enum(chords), shapeId: id })
+  .object({
+    id,
+    symbol: z.enum(chords),
+    shapeId: id,
+    pattern: patternSchema.optional(),
+  })
   .refine(
     (b) => b.shapeId === shapeId(b.symbol),
     "Unknown or mismatched shape ID",
@@ -119,18 +125,43 @@ export function compile(p: Project, strum = 0, loop = false): NoteSequence {
     lengthTicks: bars.length * barTicks,
     notes: shapes.flatMap((shape, index) => {
       const next = shapes[index + 1] ?? (loop ? shapes[0] : undefined);
-      return voices(shape, tuning).map(({ fret, string, pitch }, attack) => {
-        const delay = (attack * strum) / 5000 / tick;
-        const rings = fret === 0 && next?.[string] === 0;
-        return {
-          pitch,
-          startTick: index * barTicks + delay,
-          durationTicks: barTicks - delay + (rings ? 0.22 / tick : 0),
-          release: rings ? 0.22 : next?.[string] === null ? 0.035 : 0.085,
-          level:
-            (1 - string * 0.035) *
-            (1 + 0.04 * Math.sin(index * 7 + string * 3)),
-        };
+      const pattern = bars[index].pattern ?? ringing;
+      const nextBar = bars[index + 1] ?? (loop ? bars[0] : undefined);
+      const strings = voices(shape, tuning);
+      const eighth = ticksPerBeat / 2;
+      return pattern.flatMap(({ stroke, accent }, slot) => {
+        if (stroke === "Rest" || stroke === "Sustain") return [];
+        let end = slot + 1;
+        while (pattern[end]?.stroke === "Sustain") end++;
+        const muted = stroke === "Mute";
+        const ordered = stroke === "Up" ? strings.slice().reverse() : strings;
+        return ordered.map(({ fret, string, pitch }, attack) => {
+          const delay =
+            (attack * (muted ? Math.min(strum, 24) : strum)) / 5000 / tick;
+          const rings =
+            !bars[index].pattern &&
+            !nextBar?.pattern &&
+            fret === 0 &&
+            next?.[string] === 0;
+          return {
+            pitch,
+            startTick: index * barTicks + slot * eighth + delay,
+            durationTicks: muted
+              ? 0.075 / tick
+              : (end - slot) * eighth - delay + (rings ? 0.22 / tick : 0),
+            release: muted
+              ? 0.065
+              : rings
+                ? 0.22
+                : next?.[string] === null
+                  ? 0.035
+                  : 0.085,
+            level:
+              (accent ? 1.5 : 1) *
+              (1 - string * 0.035) *
+              (1 + 0.04 * Math.sin(index * 7 + string * 3)),
+          };
+        });
       });
     }),
   };

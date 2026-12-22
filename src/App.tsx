@@ -25,6 +25,8 @@ import {
   KeyboardMusic,
 } from "lucide-react";
 import { Transport } from "./audio";
+import { GroovePanel } from "./GroovePanel";
+import type { Pattern } from "./groove";
 import { Teacher } from "./TeacherPanel";
 import { defaults, guitarOutput, guitars, type Sound } from "./guitar";
 import { ticksPerBeat } from "./timing";
@@ -150,6 +152,11 @@ export function App({
     [loop, repeat] = useState(true),
     [volume, adjust] = useState(0.7);
   const [sound, setSound] = useState(defaults);
+  const [practice, configure] = useState({ countIn: false, metronome: false });
+  const [count, countBeat] = useState<number>();
+  const [slot, highlight] = useState(-1);
+  const [variation, suggest] = useState<Pattern>();
+  const [audition, listening] = useState<Pattern | "original">();
   const [fallback, setFallback] = useState(false);
   const pending = useRef<number | undefined>(undefined);
   const [selected, select] = useState(0),
@@ -192,13 +199,17 @@ export function App({
     clearTimeout(pending.current);
     audio.stop();
     mark(-1);
+    countBeat(undefined);
+    highlight(-1);
+    listening(undefined);
     compare(false);
   }
   function updateSound(next: Sound, slider = false) {
     setSound(next);
     clearTimeout(pending.current);
     if (current < 0) return;
-    const restart = () => play(comparing ? preview : undefined, next, loop);
+    const restart = () =>
+      play(comparing ? preview : undefined, next, loop, audition);
     if (slider) pending.current = window.setTimeout(restart, 180);
     else restart();
   }
@@ -206,23 +217,48 @@ export function App({
     ending?: Chord,
     settings = sound,
     shouldLoop = !!ending || loop,
+    solo?: Pattern | "original",
   ) {
     clearTimeout(pending.current);
     warn("");
-    mark(0);
+    listening(solo);
+    if (!solo) suggest(undefined);
+    else propose(undefined);
+    countBeat(undefined);
+    highlight(-1);
+    mark(solo ? selected : 0);
     compare(!!ending);
     repeat(shouldLoop);
-    const project = ending ? { ...p, bars: [...bars, bar(ending)] } : p;
+    const project = solo
+      ? {
+          ...p,
+          bars: [
+            solo === "original"
+              ? bars[selected]
+              : { ...bars[selected], pattern: solo },
+          ],
+        }
+      : ending
+        ? { ...p, bars: [...bars, bar(ending)] }
+        : p;
     audio
       .play(
         compile(project, settings.strum, shouldLoop),
         shouldLoop,
         volume,
-        (tick) => {
-          if (tick < 0) clearTimeout(pending.current);
-          mark(Math.floor(tick / (p.meter[0] * ticksPerBeat)));
+        (tick, beat) => {
+          if (tick < 0) {
+            stop();
+            return;
+          }
+          countBeat(beat);
+          highlight(beat ? -1 : Math.floor(tick / (ticksPerBeat / 2)) % 8);
+          mark(
+            solo ? selected : Math.floor(tick / (p.meter[0] * ticksPerBeat)),
+          );
         },
         guitarOutput(settings, setFallback),
+        practice,
       )
       .catch(() => {
         stop();
@@ -233,6 +269,7 @@ export function App({
   }
   function change(next: Project, index = selected, edit = true) {
     stop();
+    suggest(undefined);
     warn("");
     propose(undefined);
     replacing(false);
@@ -433,9 +470,11 @@ export function App({
           </div>
           <b className="meter">4/4</b>
           <small className="now">
-            {current < 0
-              ? "Stopped"
-              : `${comparing ? "Preview · " : ""}Bar ${current + 1}`}
+            {count
+              ? `Count-in · ${count}`
+              : current < 0
+                ? "Stopped"
+                : `${comparing ? "Preview · " : ""}Bar ${current + 1}`}
           </small>
           <label className="row volume">
             <Volume2 />
@@ -568,6 +607,8 @@ export function App({
                       aria-pressed={selected === i}
                       aria-current={current === i}
                       onClick={() => {
+                        if (audition || variation) stop();
+                        suggest(undefined);
                         select(i);
                         replacing(false);
                       }}
@@ -606,6 +647,37 @@ export function App({
                 </div>
               )}
             </section>
+            {n > 0 && (
+              <GroovePanel
+                bar={bars[selected]}
+                index={selected}
+                multiple={n > 1}
+                slot={current === selected ? slot : -1}
+                practice={practice}
+                configure={(value) => {
+                  stop();
+                  configure(value);
+                }}
+                variation={variation}
+                audition={audition}
+                listen={(value) => {
+                  if (value !== "original") suggest(value);
+                  play(undefined, sound, true, value);
+                }}
+                reject={() => {
+                  stop();
+                  suggest(undefined);
+                }}
+                edit={(pattern, all) =>
+                  change({
+                    ...p,
+                    bars: bars.map((b, i) =>
+                      all || i === selected ? { ...b, pattern } : b,
+                    ),
+                  })
+                }
+              />
+            )}
             <Teacher
               key={p.revision}
               project={p}
@@ -654,7 +726,7 @@ export function App({
                         ? change({
                             ...p,
                             bars: bars.map((b, j) =>
-                              j === selected ? bar(c, b.id) : b,
+                              j === selected ? { ...b, ...bar(c, b.id) } : b,
                             ),
                           })
                         : add([c])
@@ -728,7 +800,10 @@ export function App({
                         <Copy />,
                         () => {
                           const copy = bars.slice();
-                          copy.splice(selected + 1, 0, bar(symbol));
+                          copy.splice(selected + 1, 0, {
+                            ...bars[selected],
+                            ...bar(symbol),
+                          });
                           change({ ...p, bars: copy }, selected + 1);
                         },
                         full,

@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing and comparing chord progressions. Through phase 2, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing and comparing chord progressions and rhythms. Through phase 3, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 ## Try two loops
 
@@ -27,6 +27,15 @@ Start with **Em C G** and select **Where could this go?** Guide compares the ent
 
 An explicit question sends the current loop, project ID, revision, BPM, available shapes, help level, finger limit and any chosen ending to `/api/teacher`. `server/api.ts` sends only the musical facts, preferences and question to OpenAI, with storage disabled. Do not put private details in the question. Hint needs no model. Editing, playback, reveal, apply and undo stay local. `src/teacher.ts` computes candidates and validates responses on both sides. The model selects IDs and supplies listening cues in one structured call, capped at four steps and 20 seconds. The app derives the theory and guitar instructions from the frets. `src/TeacherPanel.tsx` cancels superseded turns. Score edits discard pending suggestions and invalidate old targets.
 
+## Phase 3: write a groove
+
+1. Select Em and choose **Four downs** under Groove. **Apply groove**, then export a backup. Choose **Push beat 3**. Switch between **Original** and **Variation** while counting “1 & 2 & 3 & 4 &”. Gold marks the two changed slots. Can you hear the third downstroke land on the & of 2 instead of 3?
+2. **Discard** keeps the original. **Apply groove** changes only this bar. **Copy to all bars** replaces all rhythms in one undoable edit. Export the second version, reopen it and slow the tempo to 80 BPM.
+3. Choose a tool, then tap a slot. **Sustain** extends a downstroke or upstroke. **Rest** cuts it. **Mute** plays a short damped stroke. **Accent** toggles emphasis on an attack. **Reset bar** restores the original single ringing chord.
+4. Enable **Count-in** for four clicks before playback and **Metronome** for a continuing pulse. Changing either stops playback. Use **Loop bar** to practise the selection or **Play** for the full progression. Practice settings and unaccepted variations stay out of backups.
+
+`src/GroovePanel.tsx` and `src/groove.ts` edit eight optional eighth-note slots per bar. Each slot's position and following sustains determine the start tick and duration in `src/music.ts`. Version 1 bars without a pattern keep their original open-string overlap. `src/audio.ts` places the count-in before the Web Audio loop start, so it never repeats.
+
 ## Run and verify
 
 Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
@@ -43,9 +52,9 @@ In a second terminal:
 | --- | --- |
 | `npm run typecheck` | passed, no diagnostics |
 | `npm run lint` | passed, no findings |
-| `npm test` | passed, 16 tests in 5 files |
+| `npm test` | passed, 19 tests in 6 files |
 | `npm run build` | passed, Vite warned about the inline sample bundle size and Lucide's `use client` directives |
-| `npm run e2e` | passed, 8 Chromium journeys against a fresh production build |
+| `npm run e2e` | passed, 9 Chromium journeys against a fresh production build |
 
 ## Phase checklist
 
@@ -72,6 +81,9 @@ In a second terminal:
 | 2 | OpenAI SDK with simulated provider responses, including invalid selection fallback | passed |
 | 2 | Live provider teaching turn (separate from model access and mock checks) | untested |
 | 2 | Player assessment of clarity, physical playability, audible differences and independent variation | untested |
+| 3 | At 96 BPM eighths are 312.5 ms apart. Both downstroke patterns last 2.5 seconds with identical pitches. Upstrokes, mute, rest, sustain and accent produce distinct events | passed |
+| 3 | Both rhythms round-trip at 96 BPM and compile at 80 BPM. Chromium checks changed slots, discard, apply, copy, undo, redo, slower reload and click audio at 390 px | passed |
+| 3 | Guitarist reopens both versions, counts the moved stroke aloud and plays along at a slower tempo | untested |
 
 ## Implementation notes
 
@@ -85,4 +97,4 @@ Keep one implicit guitar part through phase 4. Separate clip content from placem
 
 `src/App.tsx` and `src/style.css` provide the editor and comparisons. `src/main.tsx` opens storage and leaves unreadable data untouched. `src/*.test.*` covers domain and interaction checks; `tests/workbench.spec.ts` runs the browser journeys. The root HTML, npm lockfile, TypeScript, ESLint and Playwright configuration set up the app and checks.
 
-Next: run one live turn, then try a 30-minute player session. Spend five minutes entering your own chords, five comparing without theory, five playing the change, ten writing a different ending without asking for more suggestions and five reopening and explaining the idea. Record what you heard and one next step. Phase 3 adds groove editing.
+Next: run one live turn, then try a 30-minute player session. Spend five minutes entering your own chords, five comparing without theory, five playing the change, ten writing a different ending without asking for more suggestions and five reopening and explaining the idea. Record what you heard and one next step. Phase 4 adds guitar riff editing.

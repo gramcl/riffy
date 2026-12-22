@@ -946,3 +946,125 @@ form button svg {
     top: 110px;
   }
 }
+.groove .row {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.groove button {
+  padding: 0 10px;
+  gap: 6px;
+  min-height: 38px;
+}
+.practice {
+  margin-left: auto;
+}
+.groove p {
+  font-size: 14px;
+  margin: 12px 0;
+}
+.brushes button {
+  flex: 1;
+}
+.brushes span {
+  font-size: 19px;
+  color: var(--accent);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+.steps button {
+  flex-direction: column;
+  min-width: 0;
+  padding: 7px 0 9px;
+  color: #5333bd;
+  background: #f1edff;
+  border-color: #e0d9fc;
+}
+.steps small {
+  font-weight: 700;
+}
+.steps button:nth-child(even) small {
+  font-weight: 400;
+}
+.steps span {
+  font: 700 26px/30px system-ui;
+  position: relative;
+}
+.steps sup {
+  color: #bd4300;
+  position: absolute;
+  top: -9px;
+  right: -6px;
+}
+.steps [data-stroke="Sustain"],
+.steps [data-stroke="Rest"] {
+  color: #88849b;
+  background: #f7f7fa;
+  border-color: var(--line);
+}
+.steps [data-stroke="Mute"] {
+  background: #e0f6ef;
+  border-color: #bce9dd;
+  color: #14654e;
+}
+.steps [data-changed="true"] {
+  background: #fff1cb;
+  border-color: #e3ae32;
+  color: #845400;
+}
+.steps [aria-current="true"] {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.steps [aria-disabled="true"] {
+  cursor: default;
+}
+.grooveActions {
+  margin: 14px 0;
+}
+.rhythms {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.rhythms small {
+  margin-right: 5px;
+}
+@media (max-width: 1000px) {
+  .groove button {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  .brushes button {
+    flex-basis: 28%;
+  }
+}
+@media (max-width: 540px) {
+  .groove .row {
+    gap: 5px;
+  }
+  .groove button {
+    padding-inline: 5px;
+    font-size: 12px;
+    gap: 3px;
+    min-height: 42px;
+  }
+  .practice svg {
+    display: none;
+  }
+  .steps {
+    gap: 3px;
+  }
+  .steps span {
+    font-size: 21px;
+  }
+  .grooveActions button,
+  .rhythms button {
+    flex: 1 0 auto;
+  }
+  .rhythms small {
+    width: 100%;
+    margin-bottom: 4px;
+  }
+}
