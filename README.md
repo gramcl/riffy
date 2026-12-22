@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing and comparing chord progressions and rhythms. Through phase 3, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing and comparing chord progressions, rhythms and riffs. Through phase 4, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 ## Try two loops
 
@@ -36,6 +36,15 @@ An explicit question sends the current loop, project ID, revision, BPM, availabl
 
 `src/GroovePanel.tsx` and `src/groove.ts` edit eight optional eighth-note slots per bar. Each slot's position and following sustains determine the start tick and duration in `src/music.ts`. Version 1 bars without a pattern keep their original open-string overlap. `src/audio.ts` places the count-in before the Web Audio loop start, so it never repeats.
 
+## Phase 4: develop a riff in tab
+
+1. Switch to **Riff tab**. Choose **Try E5 · G5 · A5 · G5** or enter `022xxx`, `355xxx`, `577xxx`, `355xxx` on beats 1–4. Read those shapes from the bottom row up. Leave the top three strings blank. Length **2/8** gives each chord one beat.
+2. Tap a string at the beat you want, then tap a fret number below that bar. **0** plays the open string. Use **13+** for higher frets. With a keyboard, move with the arrow keys, type a fret from 0 to 24 and press Enter. Stack notes in one column for simultaneous attacks. A purple line holds a note. **Erase note** removes one attack; **Rest column** cuts all strings at that point. Accent and palm mute apply to the selected attack. Expand **Event summary** for the counts, strings, frets, lengths and articulations.
+3. Choose **Repeat bar 1**, then **Rest last beat**. Compare **Original** and **Variation**. Listen for space before the return to E5. Discard, then try **Push last attack** to move the final chord one eighth earlier. Only **Apply variation** saves a preview. Undo restores the previous phrase.
+4. Slow to 80 BPM, enable **Count-in** and loop the phrase. Can you keep counting beat 4 through the gap? Retuning to Drop D lowers string 6 by two semitones and leaves the frets unchanged. The editor asks before retuning a populated riff.
+
+Chords and one two-bar riff share tempo, history and a backup. Play uses the visible editor. The optional `riff` in version 1 keeps its own tuning, length and notes. Old backups need no migration. `src/RiffPanel.tsx` edits notes in eighths. `src/riff.ts` validates string occupancy and bar boundaries, then compiles to the same timed notes as chord playback. Palm mute uses a short decay. `src/guitar.ts` pitch-shifts the nearest sample for unrecorded frets, including low D. Very high frets can have a shorter decay. Tab uses simultaneous attacks, so the chord strum slider is hidden.
+
 ## Run and verify
 
 Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
@@ -52,9 +61,9 @@ In a second terminal:
 | --- | --- |
 | `npm run typecheck` | passed, no diagnostics |
 | `npm run lint` | passed, no findings |
-| `npm test` | passed, 19 tests in 6 files |
+| `npm test` | passed, 22 tests in 7 files |
 | `npm run build` | passed, Vite warned about the inline sample bundle size and Lucide's `use client` directives |
-| `npm run e2e` | passed, 9 Chromium journeys against a fresh production build |
+| `npm run e2e` | passed, 11 Chromium journeys against a fresh production build |
 
 ## Phase checklist
 
@@ -84,6 +93,9 @@ In a second terminal:
 | 3 | At 96 BPM eighths are 312.5 ms apart. Both downstroke patterns last 2.5 seconds with identical pitches. Upstrokes, mute, rest, sustain and accent produce distinct events | passed |
 | 3 | Both rhythms round-trip at 96 BPM and compile at 80 BPM. Chromium checks changed slots, discard, apply, copy, undo, redo, slower reload and click audio at 390 px | passed |
 | 3 | Guitarist reopens both versions, counts the moved stroke aloud and plays along at a slower tempo | untested |
+| 4 | Keyboard entry of E5 G5 A5 G5, repeat, three removed notes, unchanged first bar audio energy, discard, apply, undo and pitch order after shifting the attack | passed |
+| 4 | Drop D confirmation, MIDI 40 to 38, reload, JSON round trip, all three sounds, simultaneous notes, overlap rejection, accents, palm muting and summary at 390 px | passed |
+| 4 | Guitarist plays both bars slowly and explains the effect of the final rest | untested |
 
 ## Implementation notes
 
@@ -97,4 +109,4 @@ Keep one implicit guitar part through phase 4. Separate clip content from placem
 
 `src/App.tsx` and `src/style.css` provide the editor and comparisons. `src/main.tsx` opens storage and leaves unreadable data untouched. `src/*.test.*` covers domain and interaction checks; `tests/workbench.spec.ts` runs the browser journeys. The root HTML, npm lockfile, TypeScript, ESLint and Playwright configuration set up the app and checks.
 
-Next: run one live turn, then try a 30-minute player session. Spend five minutes entering your own chords, five comparing without theory, five playing the change, ten writing a different ending without asking for more suggestions and five reopening and explaining the idea. Record what you heard and one next step. Phase 4 adds guitar riff editing.
+Next: try a 30-minute player session. Spend five minutes entering a riff, five comparing by ear, five playing the change, ten writing a different ending without suggestions and five reopening and explaining the idea. Record what you heard and one next step. Phase 5 adds song arrangement.

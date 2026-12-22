@@ -1068,3 +1068,288 @@ form button svg {
     margin-bottom: 4px;
   }
 }
+.layout[hidden],
+.compare[hidden] {
+  display: none;
+}
+.workspaceMode {
+  width: fit-content;
+  margin: 16px 0;
+  background: #eae8f2;
+}
+.workspaceMode button {
+  padding-inline: 20px;
+  font-size: 15px;
+}
+.riff .row {
+  flex-wrap: wrap;
+}
+.riffSetup label,
+.noteEdit label,
+.riffCompare small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.riff select {
+  font: inherit;
+  color: inherit;
+  background: white;
+  padding: 8px;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.riff p {
+  margin: 14px 0;
+  font-size: 14px;
+}
+.demoRiff {
+  margin-left: auto;
+  background: #eee9ff;
+  color: #5533ba;
+}
+.tabBars {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.tabBar {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px 16px;
+}
+.tabBar:has(.noteEdit) {
+  border-color: #b8a8ed;
+}
+.tabBar > .row {
+  margin-bottom: 6px;
+  justify-content: space-between;
+}
+.tabBar > .row b {
+  font-size: 17px;
+}
+.tabGrid {
+  display: grid;
+  grid-template-columns: 30px repeat(8, minmax(0, 1fr));
+  text-align: center;
+  align-items: center;
+}
+.tabGrid b {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.tabGrid b small {
+  font-size: 10px;
+}
+.tabGrid > small {
+  padding: 5px 0;
+  font-weight: 700;
+}
+.tabGrid button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  min-height: 37px;
+  min-width: 0;
+}
+.tabGrid button:nth-child(9n + 2),
+.tabGrid button:nth-child(9n + 3),
+.tabGrid button:nth-child(9n + 6),
+.tabGrid button:nth-child(9n + 7) {
+  background: #f7f6fc;
+}
+.tabGrid button:before {
+  content: "";
+  width: 100%;
+  height: 1px;
+  background: #cac7db;
+  position: absolute;
+}
+.tabGrid button[aria-pressed="true"],
+.tabGrid button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 8px;
+  z-index: 1;
+}
+.tabGrid .attack,
+.tabGrid s {
+  font: bold 15px/26px var(--display);
+  position: relative;
+  min-width: 28px;
+  background: var(--accent);
+  color: white;
+  border-radius: 8px;
+}
+.tabGrid .held {
+  height: 4px;
+  background: #b8a8ed;
+  width: 100%;
+  position: relative;
+}
+.tabGrid button:has(.attack em, .attack sup) {
+  min-height: 48px;
+}
+.attack em,
+.attack sup {
+  position: absolute;
+  font: 800 9px/11px sans-serif;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #225d51;
+  color: white;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+.attack sup {
+  bottom: auto;
+  top: -8px;
+  background: #ffd67a;
+  color: #392601;
+  font-size: 18px;
+}
+.tabGrid [aria-current="true"] {
+  background: #dcf6ef !important;
+  color: #155043;
+}
+.tabGrid [data-changed="true"] {
+  background: #ffefbf !important;
+}
+.tabGrid [data-changed="true"] .attack,
+.tabGrid s {
+  background: #faca62;
+  color: #593a04;
+}
+.tabGrid [data-selected="true"],
+.addFret {
+  background: #eee9ff;
+  border-radius: 6px;
+  color: #5533ba;
+  justify-content: center;
+}
+.addFret {
+  position: relative;
+  width: 24px;
+  font-size: 19px;
+}
+.noteEdit {
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 12px;
+  background: #f1edff;
+}
+.fretHeading {
+  color: #5533ba;
+  justify-content: space-between;
+  font-weight: 650;
+}
+.fretPad {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 8px 0 12px;
+}
+.riff .fretPad button:last-child {
+  background: #ded5ff;
+  color: #4828a9;
+  font-size: 12px;
+}
+.riff .noteEdit .fretPad button {
+  padding: 0;
+  min-width: 0;
+}
+.fretPad button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.fretOptions > * {
+  flex-grow: 1;
+  justify-content: center;
+}
+.noteEdit form {
+  margin: 0;
+  padding: 3px 3px 3px 10px;
+  background: white;
+}
+.noteEdit input {
+  width: 60px;
+}
+@media (pointer: coarse) {
+  .noteEdit form:not(:focus-within) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+.noteEdit button {
+  padding: 0 10px;
+}
+.riffCompare {
+  margin: 16px 0;
+}
+.riffCompare small {
+  margin-left: 14px;
+}
+.riff details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.riff summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.riff details div {
+  margin: 16px 0;
+}
+.riff details p {
+  margin: 4px 0;
+}
+@media (max-width: 860px) {
+  .tabBars {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .tabBar {
+    padding: 8px;
+  }
+  .tabGrid button {
+    min-height: 34px;
+  }
+  .riff .row {
+    gap: 6px;
+  }
+  .riff button:not(.tabGrid button) {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .demoRiff {
+    margin-left: 0;
+  }
+  .riffCompare small {
+    width: 100%;
+    margin: 8px 0;
+  }
+  .noteEdit {
+    padding: 8px;
+  }
+  .noteEdit label,
+  .riffSetup label {
+    font-size: 13px;
+  }
+  .riffSetup label {
+    width: 100%;
+  }
+  .noteEdit input {
+    font-size: 16px;
+  }
+}

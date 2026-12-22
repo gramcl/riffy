@@ -50,10 +50,16 @@ async function decode(url: string) {
 
 async function loadNotes(score: Schedule, guitar: Sound["guitar"]) {
   const pitches = new Set(score.events.map((e) => e.pitch));
+  const available = Object.keys(files)
+    .filter((path) => path.startsWith(`./samples/${guitar}/`))
+    .map((path) => parseInt(path.split("/").at(-1)!));
   const bank = new Map<number, Float32Array>();
   await Promise.all(
     [...pitches].map(async (pitch) => {
-      const path = `./samples/${guitar}/${pitch}.mp3`;
+      const nearest = available.reduce((a, b) =>
+        Math.abs(a - pitch) <= Math.abs(b - pitch) ? a : b,
+      );
+      const path = `./samples/${guitar}/${nearest}.mp3`;
       if (!cache.has(path))
         cache.set(
           path,
@@ -62,13 +68,30 @@ async function loadNotes(score: Schedule, guitar: Sound["guitar"]) {
             throw error;
           }),
         );
-      bank.set(pitch, await cache.get(path)!);
+      const sample = await cache.get(path)!;
+      if (pitch === nearest) bank.set(pitch, sample);
+      else {
+        // Interpolate the nearest recorded voice for frets outside the chord bank.
+        const ratio = 2 ** ((pitch - nearest) / 12);
+        const shifted = new Float32Array(
+          Math.floor((sample.length - 1) / ratio),
+        );
+        for (let i = 0; i < shifted.length; i++) {
+          const at = i * ratio,
+            j = Math.floor(at);
+          shifted[i] = sample[j] + (sample[j + 1] - sample[j]) * (at - j);
+        }
+        bank.set(pitch, shifted);
+      }
     }),
   );
   return bank;
 }
 
-export function guitarOutput(sound: Sound, fallback: (active: boolean) => void) {
+export function guitarOutput(
+  sound: Sound,
+  fallback: (active: boolean) => void,
+) {
   return async (score: Schedule) => {
     const bank = await loadNotes(score, sound.guitar).catch(() => undefined);
     return (ctx: BaseAudioContext) => {

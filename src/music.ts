@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { patternSchema, ringing } from "./groove.ts";
+import { riffSchema, tuning } from "./riff.ts";
 import { secondsPerTick, ticksPerBeat, type NoteSequence } from "./timing.ts";
 
 const catalogue = {
@@ -16,7 +17,7 @@ const catalogue = {
 };
 export type Chord = keyof typeof catalogue;
 export const chords = Object.keys(catalogue) as Chord[];
-export const tuning = [40, 45, 50, 55, 59, 64];
+export { tuning };
 export const shapeId = (symbol: Chord) => `${symbol.toLowerCase()}-open`;
 export const frets = (symbol: Chord) => [...catalogue[symbol]];
 export const tabString = (index: number) => 6 - index;
@@ -46,6 +47,7 @@ export const projectSchema = z.object({
   revision: z.int().positive(),
   bpm: z.int().min(40).max(200),
   meter: z.tuple([z.literal(4), z.literal(4)]),
+  riff: riffSchema.optional(),
   tuning: z
     .array(z.int())
     .refine((v) => v.join() === tuning.join(), "Expected standard tuning"),

@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { Transport } from "./audio";
 import { GroovePanel } from "./GroovePanel";
+import { RiffPanel } from "./RiffPanel";
+import { compileRiff, emptyRiff, type Riff } from "./riff";
 import type { Pattern } from "./groove";
 import { Teacher } from "./TeacherPanel";
 import { defaults, guitarOutput, guitars, type Sound } from "./guitar";
@@ -145,8 +147,17 @@ export function App({
     [past, history] = useState<Project[]>([]),
     [future, redoStack] = useState<Project[]>([]);
   const [status, report] = useState(
-    !save ? "Unsaved" : initial.bars.length ? "Saved locally" : "Local only",
+    !save
+      ? "Unsaved"
+      : initial.bars.length || initial.riff
+        ? "Saved locally"
+        : "Local only",
   );
+  const [tab, showTab] = useState(!!initial.riff);
+  const [alternative, previewRiff] = useState<Riff>();
+  const [original, hearOriginal] = useState(false);
+  const riff = p.riff ?? emptyRiff;
+  const canPlay = tab ? !!riff.notes.length : !!p.bars.length;
   const [audio] = useState(() => new Transport()),
     [current, mark] = useState(-1),
     [loop, repeat] = useState(true),
@@ -218,6 +229,7 @@ export function App({
     settings = sound,
     shouldLoop = !!ending || loop,
     solo?: Pattern | "original",
+    phrase = original ? riff : (alternative ?? riff),
   ) {
     clearTimeout(pending.current);
     warn("");
@@ -243,7 +255,9 @@ export function App({
         : p;
     audio
       .play(
-        compile(project, settings.strum, shouldLoop),
+        tab
+          ? compileRiff(phrase, p.bpm)
+          : compile(project, settings.strum, shouldLoop),
         shouldLoop,
         volume,
         (tick, beat) => {
@@ -269,6 +283,8 @@ export function App({
   }
   function change(next: Project, index = selected, edit = true) {
     stop();
+    previewRiff(undefined);
+    hearOriginal(false);
     suggest(undefined);
     warn("");
     propose(undefined);
@@ -311,7 +327,7 @@ export function App({
         stop();
         replacing(false);
       }
-      if (e.code === "Space" && e.target === document.body && n) {
+      if (e.code === "Space" && e.target === document.body && canPlay) {
         e.preventDefault();
         if (current < 0) play();
         else stop();
@@ -396,7 +412,9 @@ export function App({
               if (!file) return;
               e.target.value = "";
               try {
-                change(restore(JSON.parse(await file.text())), 0);
+                const loaded = restore(JSON.parse(await file.text()));
+                change(loaded, 0);
+                showTab(!!loaded.riff);
                 type("");
               } catch {
                 warn(
@@ -415,7 +433,11 @@ export function App({
           </p>
         )}
         <section className="transport row">
-          <button className="primary" disabled={!n} onClick={() => play()}>
+          <button
+            className="primary"
+            disabled={!canPlay}
+            onClick={() => play()}
+          >
             <Play fill="currentColor" />
             Play
           </button>
@@ -519,28 +541,30 @@ export function App({
                 ["room", "Room", "Dry", "Spacious"],
                 ["strum", "Strum", "Tight", "Loose"],
               ] as const
-            ).map(([key, label, low, high]) => (
-              <label key={key}>
-                <b>{label}</b>
-                <output>
-                  {sound[key]}
-                  {key === "strum" ? " ms" : "%"}
-                </output>
-                <input
-                  aria-label={label}
-                  aria-valuetext={`${sound[key]}${key === "strum" ? " milliseconds" : " percent"}, ${low} to ${high}`}
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={sound[key]}
-                  onChange={(e) =>
-                    updateSound({ ...sound, [key]: +e.target.value }, true)
-                  }
-                />
-                <small>{low}</small>
-                <small>{high}</small>
-              </label>
-            ))}
+            )
+              .filter(([key]) => !tab || key !== "strum")
+              .map(([key, label, low, high]) => (
+                <label key={key}>
+                  <b>{label}</b>
+                  <output>
+                    {sound[key]}
+                    {key === "strum" ? " ms" : "%"}
+                  </output>
+                  <input
+                    aria-label={label}
+                    aria-valuetext={`${sound[key]}${key === "strum" ? " milliseconds" : " percent"}, ${low} to ${high}`}
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={sound[key]}
+                    onChange={(e) =>
+                      updateSound({ ...sound, [key]: +e.target.value }, true)
+                    }
+                  />
+                  <small>{low}</small>
+                  <small>{high}</small>
+                </label>
+              ))}
             <button
               aria-label="Reset sound"
               title="Reset sound"
@@ -555,7 +579,56 @@ export function App({
             </small>
           )}
         </section>
-        <div className="layout">
+        <div
+          className="row mode workspaceMode"
+          role="group"
+          aria-label="Editor"
+        >
+          {["Chords", "Riff tab"].map((label) => (
+            <button
+              key={label}
+              aria-pressed={tab === (label === "Riff tab")}
+              onClick={() => {
+                if (tab === (label === "Riff tab")) return;
+                stop();
+                suggest(undefined);
+                propose(undefined);
+                previewRiff(undefined);
+                hearOriginal(false);
+                showTab(!tab);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab && (
+          <RiffPanel
+            riff={riff}
+            alternative={alternative}
+            original={original}
+            step={current < 0 || slot < 0 ? -1 : current * 8 + slot}
+            edit={(value) => change({ ...p, riff: value })}
+            listen={(value) => {
+              if (value !== riff) previewRiff(value);
+              hearOriginal(value === riff);
+              play(undefined, sound, true, undefined, value);
+            }}
+            reject={() => {
+              stop();
+              previewRiff(undefined);
+              hearOriginal(false);
+            }}
+            undo={past.length ? undo : undefined}
+            redo={future.length ? redo : undefined}
+            practice={practice}
+            configure={(value) => {
+              stop();
+              configure(value);
+            }}
+          />
+        )}
+        <div className="layout" hidden={tab}>
           <div className="editor">
             <section>
               <div className="row heading">
@@ -592,7 +665,14 @@ export function App({
                   <Strings />
                   <h1>Start a progression</h1>
                   <p>Pick chords below or start with Em, C and G.</p>
-                  <button onClick={() => change(example(), 0)}>
+                  <button
+                    onClick={() =>
+                      change(
+                        p.riff ? { ...p, bars: example().bars } : example(),
+                        0,
+                      )
+                    }
+                  >
                     Try an example <ArrowRight />
                   </button>
                 </div>
@@ -852,7 +932,7 @@ export function App({
             </section>
           </aside>
         </div>
-        <section className="compare">
+        <section className="compare" hidden={tab}>
           <div className="row">
             <GitCompareArrows />
             <h2>Compare endings</h2>
