@@ -115,7 +115,7 @@ export function compile(p: Project) {
     })),
   };
 }
-export function keys(p: Project) {
+export function keys(p: Pick<Project, "bars">) {
   if (!p.bars.length) return [];
   const tones = new Set(
     p.bars.flatMap((b) => notes(b.symbol).map((n) => n % 12)),

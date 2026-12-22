@@ -25,6 +25,7 @@ import {
   KeyboardMusic,
 } from "lucide-react";
 import { Transport } from "./audio";
+import { Teacher } from "./TeacherPanel";
 import { defaults, guitars, type Sound } from "./guitar";
 import {
   backup,
@@ -155,6 +156,7 @@ export function App({
     [error, warn] = useState("");
   const [preview, propose] = useState<Chord>(),
     [comparing, compare] = useState(false);
+  const [teacherPreview, fromTeacher] = useState(false);
   const upload = useRef<HTMLInputElement>(null),
     palette = useRef<HTMLButtonElement>(null);
   const bars = p.bars,
@@ -602,6 +604,22 @@ export function App({
                 </div>
               )}
             </section>
+            <Teacher
+              key={p.revision}
+              project={p}
+              preview={teacherPreview ? preview : undefined}
+              audition={(c) => {
+                fromTeacher(true);
+                propose(c);
+                play(c);
+              }}
+              original={() => play()}
+              apply={(c) => add([c])}
+              reject={() => {
+                stop();
+                propose(undefined);
+              }}
+            />
             <section>
               <div className="row heading">
                 <h2>Chord palette</h2>
@@ -777,6 +795,7 @@ export function App({
                 aria-label={`Preview ${c}`}
                 aria-pressed={preview === c}
                 onClick={() => {
+                  fromTeacher(false);
                   propose(c);
                   play(c);
                 }}
@@ -785,7 +804,7 @@ export function App({
               </button>
             ))}
           </div>
-          {preview && (
+          {preview && !teacherPreview && (
             <div className="row decision">
               <button onClick={() => play()}>Play original</button>
               <button onClick={() => play(preview)}>Play with {preview}</button>

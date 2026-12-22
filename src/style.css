@@ -792,6 +792,150 @@ form button svg {
 .more.bar {
   padding-top: 22px;
 }
+.teacher {
+  background: linear-gradient(145deg, #f5f2ff, white 85%);
+  border-color: #dad3f3;
+  container-type: inline-size;
+}
+.teacherTop > svg.lucide {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.teacher .mode {
+  background: #eae6f8;
+}
+.teacher .mode button {
+  min-height: 38px;
+}
+.teacherSetup,
+.lessonHead,
+.pending,
+.teacherActions,
+.hint {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.teacherSetup span {
+  font-size: 14px;
+  color: #554e70;
+  margin-right: auto;
+}
+.teacherSetup select {
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  background: white;
+  color: inherit;
+  height: 42px;
+  border-radius: 10px;
+  padding: 0 8px;
+}
+.teacher form {
+  background: white;
+  margin-top: 12px;
+}
+.teacher p {
+  color: #524d65;
+}
+.lessonHead {
+  justify-content: space-between;
+  border-top: 1px solid #dfd9f2;
+  padding-top: 12px;
+}
+.lessonHead button,
+.pending button,
+.hint button,
+.teacher p button {
+  color: #5837c1;
+}
+.lessonHead small {
+  font-weight: 650;
+  color: #624aa5;
+}
+.hint button,
+.teacher p button {
+  margin-top: 10px;
+}
+.lessons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+.lessons article {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lessons .chosen {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.lessons .listen {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 50px;
+}
+.listen b {
+  font-size: 24px;
+}
+.listen span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.lessons p {
+  margin: 10px 4px 4px;
+}
+.lessons strong {
+  display: inline;
+  font:
+    700 14px "DM Sans Variable",
+    sans-serif;
+  letter-spacing: 0;
+  color: #5034b3;
+}
+.lessons .fact {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  color: #2b2540;
+}
+.teacherActions .primary {
+  margin-left: auto;
+}
+@container (max-width:575px) {
+  .teacherTop {
+    flex-wrap: wrap;
+  }
+  .teacher .mode {
+    width: 100%;
+  }
+  .teacher .mode button {
+    flex: 1;
+  }
+  .teacherSetup .primary {
+    width: 100%;
+  }
+  .lessons {
+    grid-template-columns: 1fr;
+  }
+  .teacherActions button {
+    flex: 1 0 44%;
+  }
+  .teacherSetup span {
+    font-size: 12px;
+  }
+  .teacherSetup select {
+    font-size: 13px;
+  }
+  .teacher input {
+    font-size: 14px;
+  }
+}
 .transport + [role="alert"] {
   position: sticky;
   top: 94px;

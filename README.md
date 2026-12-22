@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local guitar workbench for writing and comparing chord progressions. It needs no account, backend or AI key. This release covers phases 0, 1 and 1.5.
+Riffy is a local-first guitar workbench for writing and comparing chord progressions. Through phase 2, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 ## Try two loops
 
@@ -13,9 +13,23 @@ Type space-separated chords and press Enter to append them. Select a bar to see 
 
 The browser saves one current idea per origin in IndexedDB. Use **Export** before switching browsers, changing preview URLs or clearing site data. Import replaces the current idea and can be undone until reload. Previews and undo history stay in memory.
 
+## Phase 2: choose an ending by ear
+
+Start with **Em C G** and select **Where could this go?** Guide compares the entire loop, from the last bar back to the first. Listen to D, Am and B7 twice each in local or mock mode. Pick one and describe what you heard before choosing **Reveal theory**. For B7, play fret 1 then fret 2 on the D string. Can you hear D♯ rise to E?
+
+**Hint** gives a constraint without naming an ending. **Show me** adds a physical exercise to each choice. The finger limit counts fretted strings, one finger each. If no other shape fits, relax the limit. **Why?** and the question field start a new turn about the auditioned ending. Only **Apply** changes your loop. Undo removes that one bar. At 16 bars, remove a bar before asking again.
+
+### Choose how the teacher answers
+
+- **Local:** Leave `OPENAI_API_KEY` unset. Riffy ranks verified shapes and uses listening prompts based on the movement between shapes. It recognises simple preferences like “stronger” or “contrast”; it cannot answer arbitrary questions. If the API is unreachable, slow or invalid, the browser uses the same local rules.
+- **Mock:** Run `RIFFY_TEACHER=mock npm run dev` for deterministic, network-free provider tests. The panel labels these answers **Mock suggestions** even when a key is present.
+- **Live:** Set `OPENAI_API_KEY` in the server process's secret environment, unset `RIFFY_TEACHER`, then start the app. Optionally set `RIFFY_MODEL` (default `gpt-4.1-mini`) to an OpenAI model supporting structured output. Never use a `VITE_` prefix for credentials. Run `npm run build && npm start` for the Node server on `PORT` (default 3000). Keep this single-player server private: there is no user authentication or spending quota. Live turns may incur provider charges.
+
+An explicit question sends the current loop, project ID, revision, BPM, available shapes, help level, finger limit and any chosen ending to `/api/teacher`. `server/api.ts` sends only the musical facts, preferences and question to OpenAI, with storage disabled. Do not put private details in the question. Hint needs no model. Editing, playback, reveal, apply and undo stay local. `src/teacher.ts` computes candidates and validates responses on both sides. The model selects IDs and supplies listening cues in one structured call, capped at four steps and 20 seconds. The app derives the theory and guitar instructions from the frets. `src/TeacherPanel.tsx` cancels superseded turns. Score edits discard pending suggestions and invalidate old targets.
+
 ## Run and verify
 
-Use a recent Node.js release (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
+Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
 
 ```sh
 npm ci
@@ -29,9 +43,9 @@ In a second terminal:
 | --- | --- |
 | `npm run typecheck` | passed, no diagnostics |
 | `npm run lint` | passed, no findings |
-| `npm test` | passed, 9 tests in 3 files |
+| `npm test` | passed, 14 tests in 4 files |
 | `npm run build` | passed, Vite warned about the inline sample bundle size and Lucide's `use client` directives |
-| `npm run e2e` | passed, 4 Chromium journeys against a fresh production build |
+| `npm run e2e` | passed, 8 Chromium journeys against a fresh production build |
 
 ## Phase checklist
 
@@ -50,6 +64,12 @@ In a second terminal:
 | 1 | Player feedback and physical device listening | untested |
 | 1.5 | Strum timing, open-string overlap, damping, all three sampled voices offline after page load, sliders, reset and fallback recovery | passed |
 | 1.5 | Human evaluation of timbre, balance and feel | untested |
+| 2 | D, Am and B7 preview audio matches the corresponding manual endings; D♯ moves to E on the D string | passed |
+| 2 | Mock follow-up retains B7, Hint conceals solutions, and previews, tempo changes and apply send no teacher requests | passed |
+| 2 | Repeated chords, ambiguous keys, shape limits, invalid IDs, duplicates, late edits, double apply, timeout, missing key and offline playback | passed |
+| 2 | OpenAI SDK with simulated provider responses, including invalid selection fallback | passed |
+| 2 | Live provider turn without a configured credential | blocked |
+| 2 | Player assessment of clarity, physical playability, audible differences and independent variation | untested |
 
 ## Implementation notes
 
@@ -59,4 +79,4 @@ In a second terminal:
 
 `src/App.tsx` and `src/style.css` provide the editor and comparisons. `src/main.tsx` opens storage and leaves unreadable data untouched. `src/*.test.*` covers domain and interaction checks; `tests/workbench.spec.ts` runs the browser journeys. The root HTML, npm lockfile, TypeScript, ESLint and Playwright configuration set up the app and checks.
 
-Next: complete the listening check above. Phase 2 is the first teacher release and is outside this build.
+Next: run one live turn, then try a 30-minute player session. Spend five minutes entering your own chords, five comparing without theory, five playing the change, ten writing a different ending without asking for more suggestions and five reopening and explaining the idea. Record what you heard and one next step. Phase 3 adds groove editing.
