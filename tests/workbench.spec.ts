@@ -19,9 +19,9 @@ test("keyboard at 390px: enter, compare, save, reload and restore in clean stora
   const press = (name: string) =>
     page.getByRole("button", { name, exact: true }).press("Enter");
   const input = page.getByLabel("Type chords");
-  await input.pressSequentially("C F");
+  await input.pressSequentially("C H");
   await input.press("Enter");
-  await expect(page.getByRole("alert")).toContainText("Unsupported chord: F");
+  await expect(page.getByRole("alert")).toContainText("Unsupported chord: H");
   await expect(page.locator(".bar")).toHaveCount(0);
   await input.press("Control+a");
   await input.pressSequentially("Em C G");

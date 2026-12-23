@@ -1,9 +1,11 @@
 import { z } from "zod";
 import {
+  chordParts,
   chords,
   frets,
   keys,
   notes,
+  openChords,
   projectSchema,
   shapeId,
   tuning,
@@ -17,7 +19,9 @@ export const limits = [
   "Up to 3 fingers",
   "Up to 2 fingers",
 ] as const;
-const shapes = chords.map(shapeId);
+// Keep the original palette order as the tie-breaker for equal scores.
+const teachingOrder = [...new Set([...openChords, ...chords])];
+const shapes = teachingOrder.map(shapeId);
 const known = z.enum(shapes);
 const context = projectSchema.pick({
   id: true,
@@ -64,6 +68,7 @@ const position = (n: number) => (n === 0 ? "open" : `at fret ${n}`);
 
 function movement(from: Chord, to: Chord) {
   const destination = frets(to);
+  const tonic = pitch(chordParts(to).root);
   const moves = frets(from).flatMap((a, i) => {
     const b = destination[i];
     if (a === null || b === null) return [];
@@ -71,9 +76,15 @@ function movement(from: Chord, to: Chord) {
     const start = pitch(tuning[i] + a),
       finish = pitch(tuning[i] + b);
     const priority =
-      step === 1 && finish === to[0] ? 0 : a === 0 && b === 0 ? 1 : step || 4;
+      step === 1 && finish === tonic ? 0 : a === 0 && b === 0 ? 1 : step || 4;
     return [{ priority, i, step, start, finish, a, b }];
   });
+  if (!moves.length)
+    return {
+      listenFor: "Can you hear the change in register on the return?",
+      explanation: `${from} and ${to} use different sets of strings, with none ringing through both shapes.`,
+      tryOnGuitar: `Pick the lowest sounding string of ${from}, then the lowest of ${to}.`,
+    };
   const { i, step, start, finish, a, b } = moves.sort(
     (x, y) => x.priority - y.priority || y.i - x.i,
   )[0];
@@ -81,7 +92,7 @@ function movement(from: Chord, to: Chord) {
   return step
     ? {
         listenFor: `Follow the ${string}. Can you hear it move ${b > a ? "up" : "down"} on the return?`,
-        explanation: `${start} moves ${b > a ? "up" : "down"} ${step === 1 ? "one fret" : `${step} frets`} to ${finish} as ${from} returns to ${to}.${step === 1 && finish === to[0] ? " That small step can make the first chord feel like home." : ""}`,
+        explanation: `${start} moves ${b > a ? "up" : "down"} ${step === 1 ? "one fret" : `${step} frets`} to ${finish} as ${from} returns to ${to}.${step === 1 && finish === tonic ? " That small step can make the first chord feel like home." : ""}`,
         tryOnGuitar: `Pick the ${string} ${position(a)}, then ${position(b)}.`,
       }
     : {
@@ -95,14 +106,16 @@ export function endings(r: Turn) {
   const home = r.bars[0].symbol,
     last = r.bars.at(-1)!.symbol;
   const compatible = keys(r);
-  const root = pitchNames.indexOf(home[0]);
+  const homeChord = chordParts(home);
+  const homeTones = tones(home);
+  const minor = (quality: string) => quality === "m" || quality === "m7";
   const max = [6, 3, 2][limits.indexOf(r.limit)];
   const intent = /tension|strong|pull|resolve/i.test(r.question)
     ? "Pull"
     : /contrast|different|surprise/i.test(r.question)
       ? "Contrast"
       : "Familiar";
-  const pool = chords
+  const pool = teachingOrder
     .flatMap((symbol) => {
       const candidateId = shapeId(symbol);
       const fingers = frets(symbol).filter((f) => f !== null && f > 0).length;
@@ -113,21 +126,24 @@ export function endings(r: Turn) {
         symbol === home
       )
         return [];
-      const distance = (pitchNames.indexOf(symbol[0]) - root + 12) % 12;
+      const { root, quality } = chordParts(symbol);
+      const distance = (root - homeChord.root + 12) % 12;
       const inKey = keys({
         bars: [...r.bars, { id: "next", symbol, shapeId: candidateId }],
       }).some((k) => compatible.includes(k));
       const role =
-        distance === 7 && !symbol.endsWith("m")
+        distance === 7 && (quality === "" || quality === "7")
           ? "Pull"
-          : symbol.endsWith("m") !== home.endsWith("m") && inKey
+          : minor(quality) !== minor(homeChord.quality) && inKey
             ? "Familiar"
             : "Contrast";
-      const shared = tones(symbol).filter((t) => tones(home).includes(t));
+      const candidateTones = tones(symbol);
+      const shared = candidateTones.filter((t) => homeTones.includes(t));
       const score =
+        (openChords.includes(symbol) ? 1 : 0) +
         (inKey ? 4 : 0) +
         (distance === 10 || distance === 5 ? 4 : 0) +
-        (symbol.endsWith("7") && role === "Pull" ? 6 : 0) -
+        (quality === "7" && role === "Pull" ? 6 : 0) -
         (r.bars.some((b) => b.symbol === symbol) ? 5 : 0) -
         fingers * 0.2;
       return [
@@ -137,7 +153,7 @@ export function endings(r: Turn) {
           role,
           score,
           fingers,
-          tones: tones(symbol),
+          tones: candidateTones,
           shared,
           ...movement(symbol, home),
         },

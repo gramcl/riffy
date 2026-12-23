@@ -1353,3 +1353,474 @@ form button svg {
     font-size: 16px;
   }
 }
+.song .row {
+  flex-wrap: wrap;
+}
+.song p {
+  margin: 6px 0 12px;
+  line-height: 1.5;
+}
+.songStart {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 32px 0;
+  gap: 12px;
+}
+.songStart .compose {
+  width: min(100%, 490px);
+  padding: 20px;
+  background: #f6f4fd;
+  border-radius: 16px;
+}
+.compose,
+.writeChords,
+.chordEntry {
+  min-width: 0;
+}
+.compose {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+.compose label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 650;
+}
+.compose select {
+  background: white;
+  border: 1px solid var(--line);
+  color: inherit;
+  padding: 10px;
+  border-radius: 10px;
+  font: inherit;
+  min-width: 0;
+}
+.composeActions button,
+.sources button {
+  flex: 1 0 auto;
+}
+.song .compose p {
+  margin: 0;
+  font-size: 13px;
+  color: #655e79;
+}
+.song .composeActions .primary {
+  flex-grow: 1.4;
+}
+.songStart > button {
+  border: none;
+  color: var(--accent);
+}
+.repeatSection + .repeatSection {
+  margin-top: 6px;
+}
+.writeChords .palette {
+  gap: 5px;
+  margin: 10px 0;
+}
+.writeChords .palette button {
+  font-size: 16px;
+  height: 42px;
+  padding: 0;
+  min-width: 0;
+}
+.writeChords .palette button:last-child {
+  font-size: 14px;
+}
+.chordEntry form.row {
+  flex-wrap: nowrap;
+  background: white;
+  margin-top: 10px;
+}
+.chordEntry form input {
+  font-size: 16px;
+}
+.chordMatches {
+  margin-top: 6px;
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  max-height: 245px;
+  overflow: auto;
+  padding: 4px;
+}
+.chordMatches button:first-child {
+  flex: 1;
+  justify-content: space-between;
+  min-width: 0;
+}
+.chordMatches span {
+  color: #625c75;
+  word-spacing: 3px;
+}
+.chordMatches b {
+  color: var(--accent);
+}
+.bar b {
+  font-size: clamp(21px, 2.5vw, 30px);
+}
+.nextSection {
+  color: var(--accent);
+  border: 1px dashed #a391de;
+}
+.songMap {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px;
+  margin: 0 -4px 12px;
+}
+.songMap button {
+  flex-basis: 0;
+  padding: 0 6px;
+  border: none;
+  background: #dfd6ff;
+  color: #462c9a;
+}
+.songMap button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.songMap button[aria-pressed="true"] {
+  outline: 2px solid #453288;
+  outline-offset: 1px;
+}
+.songMap [data-level="High"] {
+  background: var(--accent);
+  color: white;
+}
+.songMap [data-level="Low"] {
+  background: #cef0e8;
+  color: #18574b;
+}
+.songMap [aria-current="true"],
+.orderRow[aria-current="true"] {
+  outline: 3px solid #e4ad31;
+  outline-offset: 1px;
+}
+.songHeader button:has(.lucide-printer) {
+  margin-left: auto;
+}
+.songBoard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 16px;
+  margin-top: 16px;
+}
+.songOrder h2 {
+  margin-bottom: 16px;
+}
+.orderRow {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 8px;
+  padding: 5px;
+  gap: 4px;
+}
+.orderRow[data-selected="true"] {
+  border-color: #aa97ef;
+  background: #f3efff;
+}
+.orderRow .pickSection {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  background: none;
+  border: none;
+  padding: 6px;
+  text-align: left;
+  gap: 12px;
+}
+.pickSection span {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.pickSection b {
+  font-size: 16px;
+}
+.pickSection svg.lucide {
+  vertical-align: middle;
+  width: 15px;
+}
+.pickSection svg:first-child.lucide-grip-vertical {
+  cursor: grab;
+  color: #8c859e;
+}
+.repeatSection {
+  width: 100%;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.songOrder h3 {
+  margin: 20px 0 0;
+}
+.songOrder aside,
+.linkNotice {
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: #5032a4;
+  background: #f3efff;
+  font-size: 14px;
+}
+.songOrder aside {
+  margin-top: 18px;
+  display: block;
+  background: #e7f7f3;
+  color: #18574b;
+  overflow-wrap: anywhere;
+}
+.songOrder aside p {
+  margin-bottom: 0;
+  color: inherit;
+}
+.sectionEdit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  scroll-margin-top: 130px;
+}
+.sectionEdit > .row,
+.linkNotice {
+  justify-content: space-between;
+}
+.linkNotice,
+.linkNotice span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 650;
+}
+.sectionEdit > label,
+.sectionFields label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+  min-width: 0;
+}
+.sectionEdit .row:is(label) {
+  display: flex;
+  justify-content: flex-start;
+}
+.sectionFields label:first-child {
+  flex: 1;
+}
+.sectionFields :is(input, select),
+.sectionEdit > label :is(select, textarea),
+.songChords select {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px;
+  color: inherit;
+  background: white;
+  font:
+    500 16px "DM Sans Variable",
+    sans-serif;
+  width: 100%;
+  min-height: 42px;
+  min-width: 0;
+}
+.sectionEdit label.row select {
+  width: auto;
+}
+.sectionEdit textarea {
+  resize: vertical;
+  min-height: 78px;
+}
+.songClip {
+  scroll-margin-top: 125px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f7f6fb;
+}
+.songClip > button {
+  margin-top: 8px;
+}
+.songChords {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.songChords > div {
+  min-width: 0;
+  background: white;
+  border-radius: 10px;
+  padding: 3px;
+}
+.songChords > div[data-selected="true"] {
+  background: #e6deff;
+  outline: 2px solid var(--accent);
+}
+.songChords > div[aria-current="true"] {
+  box-shadow: 0 0 0 3px #edb546;
+}
+.songChords button {
+  min-height: 30px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #655598;
+}
+.songChords select {
+  font-weight: 700;
+  color: #272438;
+  padding: 5px;
+}
+.barTools {
+  margin: 12px 0;
+}
+.barTools button {
+  padding-inline: 9px;
+  font-size: 13px;
+}
+.songClip :is(.riff, .groove) {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin-top: 12px;
+}
+.songClip .tabBars {
+  grid-template-columns: minmax(0, 1fr);
+}
+.songClip .tabBar {
+  background: white;
+  padding: 8px;
+}
+.songClip .brushes button {
+  flex-basis: 28%;
+}
+.songClip .steps button {
+  padding-inline: 0;
+}
+.songClip .riffCompare {
+  margin-bottom: 0;
+}
+.songClip .noteEdit {
+  padding: 7px;
+}
+.songClip .tabGrid button {
+  padding: 0;
+  min-width: 0;
+}
+.songClip .tabGrid button .attack {
+  min-width: 24px;
+}
+.songClip .tabGrid .addFret {
+  flex-shrink: 0;
+}
+.songSheet {
+  display: none;
+}
+@media (max-width: 800px) {
+  .songMap button span {
+    display: none;
+  }
+  .songBoard {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .sectionEdit {
+    grid-row: 1;
+  }
+  .song button {
+    font-size: 13px;
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .song .row {
+    gap: 6px;
+  }
+  .song .tools {
+    gap: 0;
+  }
+  .songClip {
+    padding: 10px;
+  }
+  .songChords {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .songChords select {
+    width: 100%;
+    padding: 2px;
+    font-size: 13px;
+  }
+  .songStart {
+    padding: 16px 0;
+  }
+  .songStart .compose {
+    padding: 12px;
+  }
+  .songStart h1 {
+    font-size: 25px;
+  }
+  .composeActions button {
+    flex-basis: 100%;
+  }
+  .songClip:has(.riff) {
+    padding-inline: 0;
+    background: none;
+  }
+  .workspaceMode button {
+    padding-inline: 13px;
+  }
+}
+@media (max-width: 379px) {
+  .songChords {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media print {
+  body:has(.songSheet)
+    :is(header, main > *:not(.song), .song > *:not(.songSheet)) {
+    display: none;
+  }
+  :root:has(.songSheet) {
+    background: white;
+    color: black;
+  }
+  body:has(.songSheet) main.wrap {
+    width: 100%;
+    padding: 0;
+  }
+  .songSheet {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .songSheet h2 {
+    margin: 18px 0 8px;
+    font-size: 14pt;
+    break-after: avoid;
+  }
+  .songSheet article,
+  .sheetBars > div {
+    break-inside: avoid;
+  }
+  .sheetBars {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .sheetBars > div {
+    min-width: 64px;
+    border-left: 1px solid;
+    padding-left: 6px;
+  }
+  .sheetBars pre {
+    font-size: 9pt;
+    margin: 4px 0;
+  }
+}

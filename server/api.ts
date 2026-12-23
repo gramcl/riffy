@@ -29,7 +29,9 @@ async function suggest(r: Turn, signal: AbortSignal) {
       limit: r.limit,
       question: r.question,
       chosen: r.chosen,
-      candidates: endings(r),
+      candidates: endings(r).filter(
+        (candidate, index) => index < 10 || candidate.candidateId === r.chosen,
+      ),
     }),
   });
   return output;

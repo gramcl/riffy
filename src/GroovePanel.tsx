@@ -45,13 +45,13 @@ export function GroovePanel({
   index: number;
   multiple: boolean;
   slot: number;
-  practice: Practice;
-  configure: (value: Practice) => void;
+  practice?: Practice;
+  configure?: (value: Practice) => void;
   edit: (pattern?: Pattern, all?: boolean) => void;
   variation?: Pattern;
   audition?: Pattern | "original";
-  listen: (value: Pattern | "original") => void;
-  reject: () => void;
+  listen?: (value: Pattern | "original") => void;
+  reject?: () => void;
 }) {
   const [tool, choose] = useState<Stroke | "Accent">("Down");
   const original = bar.pattern ?? ringing;
@@ -63,25 +63,27 @@ export function GroovePanel({
         <small>
           Bar {index + 1} · {bar.symbol}
         </small>
-        <div className="row practice">
-          <button
-            aria-pressed={practice.countIn}
-            onClick={() =>
-              configure({ ...practice, countIn: !practice.countIn })
-            }
-          >
-            Count-in
-          </button>
-          <button
-            aria-pressed={practice.metronome}
-            onClick={() =>
-              configure({ ...practice, metronome: !practice.metronome })
-            }
-          >
-            <Metronome />
-            Metronome
-          </button>
-        </div>
+        {practice && configure && (
+          <div className="row practice">
+            <button
+              aria-pressed={practice.countIn}
+              onClick={() =>
+                configure({ ...practice, countIn: !practice.countIn })
+              }
+            >
+              Count-in
+            </button>
+            <button
+              aria-pressed={practice.metronome}
+              onClick={() =>
+                configure({ ...practice, metronome: !practice.metronome })
+              }
+            >
+              <Metronome />
+              Metronome
+            </button>
+          </div>
+        )}
       </div>
       {!variation && (
         <div className="row brushes" role="group" aria-label="Choose a stroke">
@@ -139,14 +141,16 @@ export function GroovePanel({
         })}
       </div>
       <div className="row grooveActions">
-        <button
-          aria-pressed={audition === "original"}
-          onClick={() => listen("original")}
-        >
-          <Play />
-          {variation ? "Original" : "Loop bar"}
-        </button>
-        {variation ? (
+        {listen && (
+          <button
+            aria-pressed={audition === "original"}
+            onClick={() => listen("original")}
+          >
+            <Play />
+            {variation ? "Original" : "Loop bar"}
+          </button>
+        )}
+        {variation && listen ? (
           <>
             <button
               aria-pressed={audition === variation}
@@ -167,7 +171,7 @@ export function GroovePanel({
               onClick={() => edit(bar.pattern, true)}
             >
               <Copy />
-              Copy to all bars
+              {listen ? "Copy to all bars" : "Copy to clip"}
             </button>
             <button disabled={!bar.pattern} onClick={() => edit()}>
               Reset bar
@@ -176,13 +180,13 @@ export function GroovePanel({
         )}
       </div>
       <div className="row rhythms">
-        <small>Try a rhythm</small>
+        <small>{listen ? "Try a rhythm" : "Set rhythm"}</small>
         {Object.entries(variations).map(([name, value]) => (
           <button
             key={name}
             aria-pressed={variation === value}
             disabled={JSON.stringify(original) === JSON.stringify(value)}
-            onClick={() => listen(value)}
+            onClick={() => (listen ? listen(value) : edit(value))}
           >
             {name}
           </button>

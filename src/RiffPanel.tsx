@@ -24,6 +24,7 @@ function label(note: TabNote) {
 
 export function RiffPanel({
   riff,
+  firstBar = 1,
   alternative,
   original,
   step: playing,
@@ -36,16 +37,17 @@ export function RiffPanel({
   configure,
 }: {
   riff: Riff;
+  firstBar?: number;
   alternative?: Riff;
-  original: boolean;
+  original?: boolean;
   step: number;
   edit: (riff: Riff) => void;
-  listen: (riff: Riff) => void;
-  reject: () => void;
+  listen?: (riff: Riff) => void;
+  reject?: () => void;
   undo?: () => void;
   redo?: () => void;
-  practice: Practice;
-  configure: (practice: Practice) => void;
+  practice?: Practice;
+  configure?: (practice: Practice) => void;
 }) {
   const [cell, select] = useState({ string: 0, step: 0 });
   const [high, showHigh] = useState(false);
@@ -108,18 +110,20 @@ export function RiffPanel({
   }
   return (
     <section className="riff" aria-label="Two-bar riff">
-      <div className="row heading">
-        <h2>Riff tab</h2>
-        <small>2 bars · ⅛ notes</small>
-        <div className="row tools">
-          <button aria-label="Undo" disabled={!undo} onClick={undo}>
-            <Undo2 />
-          </button>
-          <button aria-label="Redo" disabled={!redo} onClick={redo}>
-            <Redo2 />
-          </button>
+      {listen && (
+        <div className="row heading">
+          <h2>Riff tab</h2>
+          <small>2 bars · ⅛ notes</small>
+          <div className="row tools">
+            <button aria-label="Undo" disabled={!undo} onClick={undo}>
+              <Undo2 />
+            </button>
+            <button aria-label="Redo" disabled={!redo} onClick={redo}>
+              <Redo2 />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       <div className="row riffSetup">
         <label>
           Tuning{" "}
@@ -142,20 +146,26 @@ export function RiffPanel({
             <option>Drop D</option>
           </select>
         </label>
-        <button
-          aria-pressed={practice.countIn}
-          onClick={() => configure({ ...practice, countIn: !practice.countIn })}
-        >
-          Count-in
-        </button>
-        <button
-          aria-pressed={practice.metronome}
-          onClick={() =>
-            configure({ ...practice, metronome: !practice.metronome })
-          }
-        >
-          Metronome
-        </button>
+        {practice && configure && (
+          <>
+            <button
+              aria-pressed={practice.countIn}
+              onClick={() =>
+                configure({ ...practice, countIn: !practice.countIn })
+              }
+            >
+              Count-in
+            </button>
+            <button
+              aria-pressed={practice.metronome}
+              onClick={() =>
+                configure({ ...practice, metronome: !practice.metronome })
+              }
+            >
+              Metronome
+            </button>
+          </>
+        )}
         {!riff.notes.length && riff.tuning === "Standard" && (
           <button className="demoRiff" onClick={() => change(exampleRiff())}>
             Try E5 · G5 · A5 · G5
@@ -185,7 +195,7 @@ export function RiffPanel({
               ref={bar === selectedBar ? barRef : null}
             >
               <div className="row">
-                <b>Bar {bar + 1}</b>
+                <b>Bar {bar + firstBar}</b>
                 <small>
                   {shown.notes.some((n) => Math.floor(n.step / 8) === bar)
                     ? ""
@@ -237,7 +247,7 @@ export function RiffPanel({
                           data-changed={!!changed}
                           aria-pressed={focus}
                           aria-current={playing === step}
-                          aria-label={`Bar ${bar + 1}, ${count(step)}, string ${tabString(string)}: ${start ? `fret ${note.fret}` : note ? "held" : "empty"}${changed ? ", changed" : ""}`}
+                          aria-label={`Bar ${bar + firstBar}, ${count(step)}, string ${tabString(string)}: ${start ? `fret ${note.fret}` : note ? "held" : "empty"}${changed ? ", changed" : ""}`}
                           aria-disabled={!!alternative}
                           onClick={() => {
                             if (alternative) return;
@@ -299,7 +309,7 @@ export function RiffPanel({
           );
         })}
       </div>
-      {alternative ? (
+      {alternative && listen ? (
         <div className="row riffCompare">
           <button aria-pressed={original} onClick={() => listen(riff)}>
             <Play />
@@ -317,7 +327,7 @@ export function RiffPanel({
       ) : (
         variations()
       )}
-      {summary()}
+      {listen && summary()}
     </section>
   );
 
@@ -326,7 +336,7 @@ export function RiffPanel({
       <div
         className="noteEdit"
         role="group"
-        aria-label={`Edit bar ${selectedBar + 1}, beat ${count(cell.step)}, string ${tabString(cell.string)}`}
+        aria-label={`Edit bar ${selectedBar + firstBar}, beat ${count(cell.step)}, string ${tabString(cell.string)}`}
       >
         <div className="row fretHeading">
           <b>Fret</b>
@@ -450,28 +460,37 @@ export function RiffPanel({
             onClick={() => {
               if (
                 !second ||
-                window.confirm("Replace bar 2 with a copy of bar 1?")
+                window.confirm(
+                  `Replace bar ${firstBar + 1} with a copy of bar ${firstBar}?`,
+                )
               )
                 change(repeatBar(riff));
             }}
           >
             <Copy />
-            Repeat bar 1
+            Repeat bar {firstBar}
           </button>
-          <small>
-            <GitCompareArrows /> Try in bar 2
-          </small>
-          <button
-            disabled={!lastBeat}
-            onClick={() => listen(rest(riff, 14, 2))}
-          >
-            Rest last beat
-          </button>
-          <button disabled={!pushed} onClick={() => pushed && listen(pushed)}>
-            Push last attack
-          </button>
+          {listen && (
+            <>
+              <small>
+                <GitCompareArrows /> Try in bar 2
+              </small>
+              <button
+                disabled={!lastBeat}
+                onClick={() => listen(rest(riff, 14, 2))}
+              >
+                Rest last beat
+              </button>
+              <button
+                disabled={!pushed}
+                onClick={() => pushed && listen(pushed)}
+              >
+                Push last attack
+              </button>
+            </>
+          )}
         </div>
-        {!pushed && second && (
+        {listen && !pushed && second && (
           <p>
             Leave an eighth before the last attack in bar 2 to move it earlier.
           </p>

@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing and comparing chord progressions, rhythms and riffs. Through phase 4, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 5.5, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 ## Try two loops
 
@@ -45,6 +45,19 @@ An explicit question sends the current loop, project ID, revision, BPM, availabl
 
 Chords and one two-bar riff share tempo, history and a backup. Play uses the visible editor. The optional `riff` in version 1 keeps its own tuning, length and notes. Old backups need no migration. `src/RiffPanel.tsx` edits notes in eighths. `src/riff.ts` validates string occupancy and bar boundaries, then compiles to the same timed notes as chord playback. Palm mute uses a short decay. `src/guitar.ts` pitch-shifts the nearest sample for unrecorded frets, including low D. Very high frets can have a shorter decay. Tab uses simultaneous attacks, so the chord strum slider is hidden.
 
+## Phase 5: arrange a song
+
+1. Open **Song** and choose **Try a 40-bar song**, write directly in Song or add a copy of your current chords or riff. **Add** starts a new section. **Append** extends the selected section. Later edits in Chords or Riff tab leave these copies alone.
+2. Select a position, name it and add playing notes. Intensity is a visual cue for the player and does not change volume. Use **Repeat** to link another position. Drag a row or use the arrows to move it. The editor lists all positions affected by an edit.
+3. In the example, change the chord at bar 20 and check bar 36. Select position 5, choose **Make independent** and change bar 36 to B7. Does the return to Em in the outro feel different? Try the teacher's suggestion or add a bar of silence before the next section.
+4. **Play** runs the song once by default. The example lasts 100 seconds at 96 BPM before any count-in. **Print sheet** prints the same order with chord changes, tab, rests, tuning and repeat labels. Export a JSON backup to keep an editable copy.
+
+## Phase 5.5: write directly in Song
+
+Choose a section preset, then **Write a chord progression**. Tap a quick chord or type `Em C G Dma`. Tap the speaker to hear Dmaj7, choose its name to complete the last chord, then press Enter. The numbers show frets from low E to high E. Dmaj7 uses × × 0 2 2 2. **Chords** and **Song** both support all 12 roots with major, m, 7, maj7, m7, sus2, sus4, 5 and dim. Sharp and flat equivalents share a shape and a display name.
+
+Tap a bar number and **Edit groove**. **Play section** auditions just that section, including rests. **Play** in the top toolbar plays the whole song. Use **Add next section** for a new part, or extend the selected part with another chord clip or riff. **Write a guitar riff** opens the fret pad inside the song. **Repeat** shares edits, while **Copy independently** starts a separate version immediately.
+
 ## Run and verify
 
 Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
@@ -77,7 +90,7 @@ In a second terminal:
 | 0 | A person heard both passes, checked highlight alignment and immediate silence on Stop | untested |
 | 1 | Em C G includes G major and E minor; single chords show multiple possibilities | passed |
 | 1 | D, Am and B7 previews, rejection, apply once, undo, redo and reload at 97 BPM | passed |
-| 1 | B7 remains available with no exact key; Fmaj7 is distinct and F rejects the whole entry | passed |
+| 1 | B7 remains available with no exact key; F and Fmaj7 are distinct and an unknown chord rejects the whole entry | passed |
 | 1 | Clean-context JSON round trip preserves events; malformed and future files leave work intact; failed save offers export | passed |
 | 1 | Pre-change v1 Em C G backup re-exports unchanged and preserves all 17 strummed pitches, attacks and durations at 96 BPM | passed |
 | 1 | Keyboard editing and comparison in a 390 px Chromium viewport without model access | passed |
@@ -96,6 +109,9 @@ In a second terminal:
 | 4 | Keyboard entry of E5 G5 A5 G5, repeat, three removed notes, unchanged first bar audio energy, discard, apply, undo and pitch order after shifting the attack | passed |
 | 4 | Drop D confirmation, MIDI 40 to 38, reload, JSON round trip, all three sounds, simultaneous notes, overlap rejection, accents, palm muting and summary at 390 px | passed |
 | 4 | Guitarist plays both bars slowly and explains the effect of the final rest | untested |
+| 5 | 40 bars at 96 BPM, exact boundary attacks, linked and detached choruses, drag and arrow moves, reload, export, mixed chord/tab sheet and authored rests | passed |
+| 5 | Guitarist performs an original arrangement and explains a recurring idea and contrast | untested |
+| 5.5 | All 108 chord pitch sets and backup shapes, autocomplete, audible preview buffer, inline groove and tab edits, independent copies, section versus song duration | passed |
 
 ## Implementation notes
 
@@ -103,10 +119,10 @@ In a second terminal:
 
 `src/timing.ts` converts a `NoteSequence` at 480 ticks per beat into seconds. Its explicit length preserves trailing silence. `src/App.tsx` passes that sequence and `guitarOutput` to `Transport.play` in `src/audio.ts` for both previews and ordinary playback. Web Audio loops one rendered buffer; animation frames only read position. Stop invalidates pending loads and silences the whole buffer.
 
-Keep one implicit guitar part through phase 4. Separate clip content from placement in phase 5. Wait for simultaneous parts before adding tracks or routing, and for a second workspace before generalising teacher actions.
+The optional `song` in version 1 references sections in performance order. Each section stores clips separately from their placements on one guitar track. `src/song.ts` combines section, placement and note offsets once. Song length includes silence. The editor limits songs to 128 bars and sections to 32 placements to bound whole-buffer rendering. Older backups load without migration. Wait for simultaneous parts before adding routing.
 
 `src/guitar.ts` renders the strums using [FluidR3 samples](public/guitar-credits.txt) from Frank Wen via MIDI.js Soundfonts, licensed under [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). Vite embeds 20 MP3s per guitar so changing instruments works offline after loading. Samples are indexed by pitch, not separate recordings of every string and fret. Notes decay after roughly three seconds, so slower tempos can leave space before the next chord. If decoding fails, Riffy offers synth playback and retries on Play.
 
 `src/App.tsx` and `src/style.css` provide the editor and comparisons. `src/main.tsx` opens storage and leaves unreadable data untouched. `src/*.test.*` covers domain and interaction checks; `tests/workbench.spec.ts` runs the browser journeys. The root HTML, npm lockfile, TypeScript, ESLint and Playwright configuration set up the app and checks.
 
-Next: try a 30-minute player session. Spend five minutes entering a riff, five comparing by ear, five playing the change, ten writing a different ending without suggestions and five reopening and explaining the idea. Record what you heard and one next step. Phase 5 adds song arrangement.
+Next: try a 30-minute player session. Spend five minutes entering a section, five comparing by ear, five playing the change, ten writing a different ending without suggestions and five reopening and explaining the idea. Record what you heard and one next step.

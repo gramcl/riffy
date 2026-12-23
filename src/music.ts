@@ -3,7 +3,38 @@ import { patternSchema, ringing } from "./groove.ts";
 import { riffSchema, tuning } from "./riff.ts";
 import { secondsPerTick, ticksPerBeat, type NoteSequence } from "./timing.ts";
 
-const catalogue = {
+const roots = [
+  "C",
+  "C#",
+  "D",
+  "Eb",
+  "E",
+  "F",
+  "F#",
+  "G",
+  "Ab",
+  "A",
+  "Bb",
+  "B",
+] as const;
+const qualities = [
+  "",
+  "m",
+  "7",
+  "maj7",
+  "m7",
+  "sus2",
+  "sus4",
+  "5",
+  "dim",
+] as const;
+type Root = (typeof roots)[number];
+type Quality = (typeof qualities)[number];
+export type Chord = `${Root}${Quality}`;
+export const chords = roots.flatMap((root) =>
+  qualities.map((quality): Chord => `${root}${quality}`),
+);
+const palette = {
   Em: [0, 2, 2, 0, 0, 0],
   C: [null, 3, 2, 0, 1, 0],
   G: [3, 2, 0, 0, 0, 3],
@@ -15,11 +46,73 @@ const catalogue = {
   Dm: [null, null, 0, 2, 3, 1],
   Fmaj7: [null, null, 3, 2, 1, 0],
 };
-export type Chord = keyof typeof catalogue;
-export const chords = Object.keys(catalogue) as Chord[];
+export const openChords = Object.keys(palette) as Chord[];
+const openShapes: Partial<Record<Chord, (number | null)[]>> = {
+  ...palette,
+  Dmaj7: [null, null, 0, 2, 2, 2],
+};
 export { tuning };
-export const shapeId = (symbol: Chord) => `${symbol.toLowerCase()}-open`;
-export const frets = (symbol: Chord) => [...catalogue[symbol]];
+export const shapeId = (symbol: Chord) =>
+  `${symbol.toLowerCase()}-${openShapes[symbol] ? "open" : "movable"}`;
+
+// Movable shapes relative to the bass fret, low E to high E. Use the
+// D-string sus2 form instead of stretching four frets from a low E bass.
+const forms: Record<Quality, [(number | null)[], (number | null)[]]> = {
+  "": [
+    [0, 2, 2, 1, 0, 0],
+    [null, 0, 2, 2, 2, 0],
+  ],
+  m: [
+    [0, 2, 2, 0, 0, 0],
+    [null, 0, 2, 2, 1, 0],
+  ],
+  "7": [
+    [0, 2, 0, 1, 0, 0],
+    [null, 0, 2, 0, 2, 0],
+  ],
+  maj7: [
+    [0, null, 1, 1, 0, null],
+    [null, 0, 2, 1, 2, 0],
+  ],
+  m7: [
+    [0, 2, 0, 0, 0, 0],
+    [null, 0, 2, 0, 1, 0],
+  ],
+  sus2: [
+    [null, null, 2, 4, 5, 2],
+    [null, 0, 2, 2, 0, 0],
+  ],
+  sus4: [
+    [0, 2, 2, 2, 0, 0],
+    [null, 0, 2, 2, 3, 0],
+  ],
+  "5": [
+    [0, 2, 2, null, null, null],
+    [null, 0, 2, 2, null, null],
+  ],
+  dim: [
+    [0, 1, 2, 0, null, null],
+    [null, 0, 1, 2, 1, null],
+  ],
+};
+export function chordParts(symbol: Chord) {
+  const length = symbol[1] === "#" || symbol[1] === "b" ? 2 : 1;
+  return {
+    root: roots.indexOf(symbol.slice(0, length) as Root),
+    quality: symbol.slice(length) as Quality,
+  };
+}
+export function frets(symbol: Chord) {
+  const open = openShapes[symbol];
+  if (open) return [...open];
+  const { root, quality } = chordParts(symbol);
+  // F through A use the low E family, Bb through E the A family.
+  const lowE = root > 4 && root <= 9;
+  const bass = lowE ? root - 4 : (root + 3) % 12;
+  return forms[quality][lowE ? 0 : 1].map((f) =>
+    f === null ? null : bass + f,
+  );
+}
 export const tabString = (index: number) => 6 - index;
 function voices(shape: (number | null)[], tuning: number[]) {
   return shape.flatMap((fret, string) =>
@@ -40,6 +133,79 @@ const barSchema = z
     (b) => b.shapeId === shapeId(b.symbol),
     "Unknown or mismatched shape ID",
   );
+const progression = z
+  .array(barSchema)
+  .max(16)
+  .refine(
+    (b) => new Set(b.map((x) => x.id)).size === b.length,
+    "Duplicate bar IDs",
+  );
+export const barTicks = 4 * ticksPerBeat;
+export const intensities = ["Low", "Medium", "High"] as const;
+const clipSchema = z.discriminatedUnion("kind", [
+  z.object({ id, kind: z.literal("chords"), bars: progression.min(1) }),
+  z.object({ id, kind: z.literal("riff"), riff: riffSchema }),
+]);
+export type Clip = z.infer<typeof clipSchema>;
+export const clipTicks = (clip: Clip) =>
+  clip.kind === "riff" ? clip.riff.lengthTicks : clip.bars.length * barTicks;
+const sectionSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1).max(50),
+    notes: z.string().max(500),
+    intensity: z.enum(intensities),
+    lengthTicks: z.int().positive().multipleOf(barTicks),
+    clips: z.array(clipSchema).min(1).max(32),
+    placements: z
+      .array(
+        z.object({
+          clipId: id,
+          trackId: z.literal("guitar"),
+          startTick: z.int().nonnegative().multipleOf(barTicks),
+        }),
+      )
+      .min(1)
+      .max(32),
+  })
+  .refine((s) => {
+    const clips = new Map(s.clips.map((c) => [c.id, c]));
+    let end = 0;
+    return (
+      clips.size === s.clips.length &&
+      new Set(s.placements.map((p) => p.clipId)).size === clips.size &&
+      s.placements.every((p) => {
+        const clip = clips.get(p.clipId);
+        if (!clip || p.startTick < end) return false;
+        end = p.startTick + clipTicks(clip);
+        return end <= s.lengthTicks;
+      })
+    );
+  }, "Invalid or overlapping guitar placements");
+export const maxSongBars = 128;
+const songSchema = z
+  .object({
+    sections: z.array(sectionSchema).min(1).max(maxSongBars),
+    order: z
+      .array(z.object({ id, sectionId: id }))
+      .min(1)
+      .max(maxSongBars),
+  })
+  .refine(({ sections, order }) => {
+    const lengths = new Map(sections.map((s) => [s.id, s.lengthTicks]));
+    return (
+      lengths.size === sections.length &&
+      new Set(order.map((o) => o.id)).size === order.length &&
+      new Set(order.map((o) => o.sectionId)).size === lengths.size &&
+      order.reduce(
+        (sum, o) => sum + (lengths.get(o.sectionId) ?? Infinity),
+        0,
+      ) <=
+        maxSongBars * barTicks
+    );
+  }, "Invalid song order or song too long");
+export type Song = z.infer<typeof songSchema>;
+export type Section = z.infer<typeof sectionSchema>;
 export const projectSchema = z.object({
   schemaVersion: z.literal(1, { error: "Unsupported project version" }),
   id,
@@ -51,13 +217,8 @@ export const projectSchema = z.object({
   tuning: z
     .array(z.int())
     .refine((v) => v.join() === tuning.join(), "Expected standard tuning"),
-  bars: z
-    .array(barSchema)
-    .max(16)
-    .refine(
-      (b) => new Set(b.map((x) => x.id)).size === b.length,
-      "Duplicate bar IDs",
-    ),
+  bars: progression,
+  song: songSchema.optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
 export function bar(symbol: Chord, id: string = crypto.randomUUID()) {
@@ -83,11 +244,20 @@ export function example(): Project {
     bars: [bar("Em", "a"), bar("C", "b"), bar("G", "c")],
   };
 }
+function allBars(p: Project) {
+  return p.bars.concat(
+    p.song?.sections.flatMap((s) =>
+      s.clips.flatMap((c) => (c.kind === "chords" ? c.bars : [])),
+    ) ?? [],
+  );
+}
 export function backup(p: Project) {
   return {
     ...p,
     catalogueVersion: 1,
-    shapes: Object.fromEntries(p.bars.map((b) => [b.shapeId, frets(b.symbol)])),
+    shapes: Object.fromEntries(
+      allBars(p).map((b) => [b.shapeId, frets(b.symbol)]),
+    ),
   };
 }
 const fileSchema = projectSchema.safeExtend({
@@ -96,19 +266,48 @@ const fileSchema = projectSchema.safeExtend({
 });
 export function restore(data: unknown) {
   const file = fileSchema.parse(data);
-  for (const b of file.bars)
+  for (const b of allBars(file))
     if (
       JSON.stringify(file.shapes[b.shapeId]) !== JSON.stringify(frets(b.symbol))
     )
       throw Error(`Invalid frets for ${b.symbol}`);
   return projectSchema.parse(file);
 }
+const aliases: Record<string, Root> = {
+  db: "C#",
+  "d#": "Eb",
+  gb: "F#",
+  "g#": "Ab",
+  "a#": "Bb",
+  "b#": "C",
+  cb: "B",
+  "e#": "F",
+  fb: "E",
+};
+function normalize(text: string) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replaceAll("♯", "#")
+    .replaceAll("♭", "b")
+    .replace(
+      /^[a-g][b#](?![b#])/,
+      (root) => aliases[root]?.toLowerCase() ?? root,
+    );
+}
+export function chordMatches(prefix: string): Chord[] {
+  const start = normalize(prefix);
+  return chords
+    .filter((c) => c.toLowerCase().startsWith(start))
+    .sort((a, b) => a.length - b.length);
+}
 export function parseEntry(text: string) {
   return text
     .trim()
     .split(/\s+/)
     .map((token) => {
-      const chord = chords.find((c) => c.toLowerCase() === token.toLowerCase());
+      const name = normalize(token);
+      const chord = chords.find((c) => c.toLowerCase() === name);
       if (!chord)
         throw Error(
           `Unsupported chord: ${token}. Choose a chord from the palette.`,

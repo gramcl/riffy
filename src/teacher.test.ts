@@ -17,6 +17,26 @@ test("the example compares motion, a common tone and a chromatic return", () => 
   expect(
     endings({ ...r, question: "Make the return stronger" })[0].symbol,
   ).toBe("B7");
+  expect(lesson({ ...r, limit: "Up to 2 fingers" }).choices).toHaveLength(0);
+});
+test("dominant returns use the full accidental root on both sides", () => {
+  for (const [home, dominant] of [
+    ["C#", "Ab7"],
+    ["Bb", "F7"],
+  ] as const) {
+    const request = { ...r, bars: [bar(home)], question: "strong pull" };
+    const first = endings(request)[0];
+    expect(first.symbol).toBe(dominant);
+    expect(first.explanation).toContain("one fret");
+    expect(first.explanation).toContain("feel like home");
+    expect(
+      resolve(
+        { ...project, bars: request.bars },
+        lesson(request),
+        first.candidateId,
+      ),
+    ).toBe(dominant);
+  }
 });
 test("repeated chords stay ambiguous, constraints never pad a short list", () => {
   const repeated = { ...r, bars: [bar("C"), bar("C")] };
@@ -117,6 +137,9 @@ test("provider adapter sends only musical context and falls back on an invalid c
     expect(body.store).toBe(false);
     expect(JSON.stringify(body.input)).not.toContain(project.title);
     expect(JSON.stringify(body.input)).toContain("b7-open");
+    expect(JSON.stringify(body.input)).not.toContain(
+      endings(r).at(-1)!.candidateId,
+    );
     choices[0] = choices[1];
     expect(await post()).toEqual(lesson(r));
     expect(fetchMock).toHaveBeenCalledTimes(2);

@@ -22,49 +22,60 @@ import {
   Volume2,
   X,
   ArrowRight,
-  KeyboardMusic,
 } from "lucide-react";
+import { ChordEntry } from "./ChordEntry";
 import { Transport } from "./audio";
 import { GroovePanel } from "./GroovePanel";
 import { RiffPanel } from "./RiffPanel";
+import { SongPanel } from "./SongPanel";
+import { compileSong } from "./song";
 import { compileRiff, emptyRiff, type Riff } from "./riff";
 import type { Pattern } from "./groove";
 import { Teacher } from "./TeacherPanel";
 import { defaults, guitarOutput, guitars, type Sound } from "./guitar";
-import { ticksPerBeat } from "./timing";
+import { ticksPerBeat, type NoteSequence } from "./timing";
 import {
   backup,
   bar,
-  chords,
+  openChords,
   compile,
   example,
   frets,
   keys,
-  parseEntry,
   restore,
+  type Section,
   type Chord,
   type Project,
 } from "./music";
 
 function Diagram({ symbol }: { symbol: Chord }) {
+  const shape = frets(symbol);
+  const first = shape.some((f) => f !== null && f > 4)
+    ? Math.min(...shape.filter((f): f is number => f !== null && f > 0))
+    : 1;
   return (
     <svg
       className="diagram"
-      viewBox="0 0 160 148"
+      viewBox={first > 1 ? "-29 0 189 148" : "0 0 160 148"}
       role="img"
       aria-label={`${symbol}, low E to high E: ${frets(symbol)
         .map((f) => f ?? "muted")
         .join(", ")}`}
     >
+      {first > 1 && (
+        <text x="-24" y="48" fontSize="18" fill="currentColor">
+          {first}fr
+        </text>
+      )}
       {[0, 1, 2, 3, 4].map((i) => (
         <path
           key={i}
           d={`M15 ${28 + i * 28}h130`}
           stroke="currentColor"
-          strokeWidth={i ? 1 : 5}
+          strokeWidth={i || first > 1 ? 1 : 5}
         />
       ))}
-      {frets(symbol).map((f, i) => (
+      {shape.map((f, i) => (
         <g key={i} transform={`translate(${15 + i * 26},0)`}>
           <path d="M0 28v112" stroke="currentColor" strokeWidth={2 - i * 0.2} />
           {f === null ? (
@@ -82,7 +93,7 @@ function Diagram({ symbol }: { symbol: Chord }) {
               strokeWidth="2"
             />
           ) : (
-            <circle cy={14 + f * 28} r="10" fill="currentColor" />
+            <circle cy={14 + (f - first + 1) * 28} r="10" fill="currentColor" />
           )}
         </g>
       ))}
@@ -149,19 +160,30 @@ export function App({
   const [status, report] = useState(
     !save
       ? "Unsaved"
-      : initial.bars.length || initial.riff
+      : initial.bars.length || initial.riff || initial.song
         ? "Saved locally"
         : "Local only",
   );
-  const [tab, showTab] = useState(!!initial.riff);
+  const [mode, show] = useState(
+    initial.song ? "Song" : initial.riff ? "Riff tab" : "Chords",
+  );
+  const tab = mode === "Riff tab",
+    arranging = mode === "Song";
   const [alternative, previewRiff] = useState<Riff>();
   const [original, hearOriginal] = useState(false);
   const riff = p.riff ?? emptyRiff;
-  const canPlay = tab ? !!riff.notes.length : !!p.bars.length;
+  const canPlay = arranging
+    ? !!p.song
+    : tab
+      ? !!riff.notes.length
+      : !!p.bars.length;
   const [audio] = useState(() => new Transport()),
     [current, mark] = useState(-1),
-    [loop, repeat] = useState(true),
+    [loopIdea, repeatIdea] = useState(true),
+    [loopSong, repeatSong] = useState(false),
     [volume, adjust] = useState(0.7);
+  const loop = arranging ? loopSong : loopIdea,
+    repeat = arranging ? repeatSong : repeatIdea;
   const [sound, setSound] = useState(defaults);
   const [practice, configure] = useState({ countIn: false, metronome: false });
   const [count, countBeat] = useState<number>();
@@ -172,11 +194,12 @@ export function App({
   const pending = useRef<number | undefined>(undefined);
   const [selected, select] = useState(0),
     [replace, replacing] = useState(false),
-    [entry, type] = useState(""),
     [error, warn] = useState("");
   const [preview, propose] = useState<Chord>(),
     [comparing, compare] = useState(false);
   const [teacherPreview, fromTeacher] = useState(false);
+  const [sample, setSample] = useState<Chord>();
+  const [part, setPart] = useState<{ section: Section; first: number }>();
   const upload = useRef<HTMLInputElement>(null),
     palette = useRef<HTMLButtonElement>(null);
   const bars = p.bars,
@@ -209,6 +232,8 @@ export function App({
   function stop() {
     clearTimeout(pending.current);
     audio.stop();
+    setSample(undefined);
+    setPart(undefined);
     mark(-1);
     countBeat(undefined);
     highlight(-1);
@@ -220,7 +245,9 @@ export function App({
     clearTimeout(pending.current);
     if (current < 0) return;
     const restart = () =>
-      play(comparing ? preview : undefined, next, loop, audition);
+      part
+        ? playSection(part.section, part.first, next)
+        : play(comparing ? preview : undefined, next, loop, audition);
     if (slider) pending.current = window.setTimeout(restart, 180);
     else restart();
   }
@@ -231,14 +258,11 @@ export function App({
     solo?: Pattern | "original",
     phrase = original ? riff : (alternative ?? riff),
   ) {
-    clearTimeout(pending.current);
-    warn("");
     listening(solo);
     if (!solo) suggest(undefined);
     else propose(undefined);
-    countBeat(undefined);
-    highlight(-1);
-    mark(solo ? selected : 0);
+    setPart(undefined);
+    setSample(undefined);
     compare(!!ending);
     repeat(shouldLoop);
     const project = solo
@@ -253,11 +277,55 @@ export function App({
       : ending
         ? { ...p, bars: [...bars, bar(ending)] }
         : p;
-    audio
-      .play(
-        tab
+    start(
+      arranging
+        ? compileSong(p, settings.strum)
+        : tab
           ? compileRiff(phrase, p.bpm)
           : compile(project, settings.strum, shouldLoop),
+      settings,
+      shouldLoop,
+      solo ? selected : 0,
+    );
+  }
+  function hear(symbol: Chord) {
+    stop();
+    setSample(symbol);
+    start(
+      compile({ ...p, song: undefined, bars: [bar(symbol)] }, sound.strum),
+      sound,
+      false,
+      -1,
+    );
+  }
+  function playSection(section: Section, first: number, settings = sound) {
+    stop();
+    setPart({ section, first });
+    const song = {
+      sections: [section],
+      order: [{ id: section.id, sectionId: section.id }],
+    };
+    start(
+      compileSong({ ...p, song }, settings.strum),
+      settings,
+      loop,
+      first - 1,
+    );
+  }
+  function start(
+    sequence: NoteSequence,
+    settings: Sound,
+    shouldLoop: boolean,
+    offset: number,
+  ) {
+    clearTimeout(pending.current);
+    warn("");
+    countBeat(undefined);
+    highlight(-1);
+    mark(offset);
+    audio
+      .play(
+        sequence,
         shouldLoop,
         volume,
         (tick, beat) => {
@@ -267,12 +335,10 @@ export function App({
           }
           countBeat(beat);
           highlight(beat ? -1 : Math.floor(tick / (ticksPerBeat / 2)) % 8);
-          mark(
-            solo ? selected : Math.floor(tick / (p.meter[0] * ticksPerBeat)),
-          );
+          mark(offset + Math.floor(tick / (p.meter[0] * ticksPerBeat)));
         },
         guitarOutput(settings, setFallback),
-        practice,
+        offset < 0 ? undefined : practice,
       )
       .catch(() => {
         stop();
@@ -315,6 +381,7 @@ export function App({
     function key(e: KeyboardEvent) {
       if (
         e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement
       )
         return;
@@ -414,8 +481,9 @@ export function App({
               try {
                 const loaded = restore(JSON.parse(await file.text()));
                 change(loaded, 0);
-                showTab(!!loaded.riff);
-                type("");
+                show(
+                  loaded.song ? "Song" : loaded.riff ? "Riff tab" : "Chords",
+                );
               } catch {
                 warn(
                   "Invalid or unsupported Riffy backup. Your idea is unchanged.",
@@ -449,7 +517,7 @@ export function App({
             aria-pressed={loop}
             onClick={() => {
               repeat(!loop);
-              audio.loop(!loop);
+              if (!sample) audio.loop(!loop);
             }}
           >
             <Repeat2 />
@@ -492,11 +560,13 @@ export function App({
           </div>
           <b className="meter">4/4</b>
           <small className="now">
-            {count
-              ? `Count-in · ${count}`
-              : current < 0
-                ? "Stopped"
-                : `${comparing ? "Preview · " : ""}Bar ${current + 1}`}
+            {sample
+              ? `Hearing ${sample}`
+              : count
+                ? `Count-in · ${count}`
+                : current < 0
+                  ? "Stopped"
+                  : `${comparing ? "Preview · " : ""}Bar ${current + 1}`}
           </small>
           <label className="row volume">
             <Volume2 />
@@ -584,24 +654,41 @@ export function App({
           role="group"
           aria-label="Editor"
         >
-          {["Chords", "Riff tab"].map((label) => (
+          {["Chords", "Riff tab", "Song"].map((label) => (
             <button
               key={label}
-              aria-pressed={tab === (label === "Riff tab")}
+              aria-pressed={mode === label}
               onClick={() => {
-                if (tab === (label === "Riff tab")) return;
+                if (mode === label) return;
                 stop();
                 suggest(undefined);
                 propose(undefined);
                 previewRiff(undefined);
                 hearOriginal(false);
-                showTab(!tab);
+                show(label);
               }}
             >
               {label}
             </button>
           ))}
         </div>
+        {arranging && (
+          <SongPanel
+            project={p}
+            hear={hear}
+            playSection={playSection}
+            slot={slot}
+            current={count ? -1 : current}
+            edit={(song) => change({ ...p, song })}
+            undo={past.length ? undo : undefined}
+            redo={future.length ? redo : undefined}
+            practice={practice}
+            configure={(value) => {
+              stop();
+              configure(value);
+            }}
+          />
+        )}
         {tab && (
           <RiffPanel
             riff={riff}
@@ -628,7 +715,7 @@ export function App({
             }}
           />
         )}
-        <div className="layout" hidden={tab}>
+        <div className="layout" hidden={mode !== "Chords"}>
           <div className="editor">
             <section>
               <div className="row heading">
@@ -668,7 +755,9 @@ export function App({
                   <button
                     onClick={() =>
                       change(
-                        p.riff ? { ...p, bars: example().bars } : example(),
+                        p.riff || p.song
+                          ? { ...p, bars: example().bars }
+                          : example(),
                         0,
                       )
                     }
@@ -795,7 +884,7 @@ export function App({
                 )}
               </div>
               <div className="palette">
-                {chords.map((c, i) => (
+                {openChords.map((c, i) => (
                   <button
                     key={c}
                     ref={i === 0 ? palette : null}
@@ -816,30 +905,25 @@ export function App({
                   </button>
                 ))}
               </div>
-              <form
-                className="row"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  try {
-                    const list = parseEntry(entry);
-                    add(list);
-                    if (n + list.length <= 16) type("");
-                  } catch (err) {
-                    warn((err as Error).message);
-                  }
-                }}
-              >
-                <KeyboardMusic />
-                <input
-                  aria-label="Type chords"
-                  placeholder="Type chords, e.g. Em C G D"
-                  value={entry}
-                  onChange={(e) => type(e.target.value)}
-                />
-                <button disabled={!entry.trim() || full}>
-                  Add chords <Plus />
-                </button>
-              </form>
+              <p>
+                Type any root to explore all 108 chords and hear their shapes.
+              </p>
+              <ChordEntry
+                key={`${p.id}-${replace}`}
+                hear={hear}
+                remaining={replace ? 1 : 16 - n}
+                action={replace ? "Replace" : "Add chords"}
+                submit={(list) =>
+                  replace
+                    ? change({
+                        ...p,
+                        bars: bars.map((b, j) =>
+                          j === selected ? { ...b, ...bar(list[0], b.id) } : b,
+                        ),
+                      })
+                    : add(list)
+                }
+              />
             </section>
           </div>
           <aside>
@@ -932,7 +1016,7 @@ export function App({
             </section>
           </aside>
         </div>
-        <section className="compare" hidden={tab}>
+        <section className="compare" hidden={mode !== "Chords"}>
           <div className="row">
             <GitCompareArrows />
             <h2>Compare endings</h2>
@@ -945,7 +1029,7 @@ export function App({
                 : "Choose a last chord to hear the loop return to bar one."}
           </p>
           <div className="row choices">
-            {chords.map((c) => (
+            {openChords.map((c) => (
               <button
                 disabled={!n || full}
                 key={c}
