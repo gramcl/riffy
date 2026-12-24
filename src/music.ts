@@ -142,7 +142,7 @@ const progression = z
   );
 export const barTicks = 4 * ticksPerBeat;
 export const intensities = ["Low", "Medium", "High"] as const;
-const clipSchema = z.discriminatedUnion("kind", [
+export const clipSchema = z.discriminatedUnion("kind", [
   z.object({ id, kind: z.literal("chords"), bars: progression.min(1) }),
   z.object({ id, kind: z.literal("riff"), riff: riffSchema }),
 ]);

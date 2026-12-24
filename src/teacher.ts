@@ -46,6 +46,7 @@ export function turn(
   limit: Turn["limit"],
   question: string,
   chosen?: string,
+  openOnly = false,
 ): Turn {
   return {
     id,
@@ -55,7 +56,7 @@ export function turn(
     level,
     limit,
     question,
-    available: shapes,
+    available: openOnly ? shapes.filter((id) => id.endsWith("-open")) : shapes,
     chosen,
   };
 }

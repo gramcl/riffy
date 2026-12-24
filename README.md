@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 5.5, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 6, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 ## Try two loops
 
@@ -58,6 +58,12 @@ Choose a section preset, then **Write a chord progression**. Tap a quick chord o
 
 Tap a bar number and **Edit groove**. **Play section** auditions just that section, including rests. **Play** in the top toolbar plays the whole song. Use **Add next section** for a new part, or extend the selected part with another chord clip or riff. **Write a guitar riff** opens the fret pad inside the song. **Repeat** shares edits, while **Copy independently** starts a separate version immediately.
 
+## Phase 6: revisit clips and lessons
+
+Open **Clip library** from any editor. Choose a chord progression, riff or song clip, then give it a name, key, tags and technique. Search terms combine, so `80 blues` finds clips matching both. Filter by key to distinguish E from Em. **Preview** plays up to two bars at the saved tempo. **Copy to song** adds an independent section at the current project tempo.
+
+In **Player profile**, choose the default teaching style and restrict suggestions to open shapes. **Reveal theory** explains how each ending returns to your first chord. Review your lessons and applied endings in the profile, mark concept progress or clear your history without losing preferences or music. The library, profile and history live in this browser, outside project exports and teacher requests. Only the resulting shape list and teaching style affect requests.
+
 ## Run and verify
 
 Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
@@ -112,6 +118,7 @@ In a second terminal:
 | 5 | 40 bars at 96 BPM, exact boundary attacks, linked and detached choruses, drag and arrow moves, reload, export, mixed chord/tab sheet and authored rests | passed |
 | 5 | Guitarist performs an original arrangement and explains a recurring idea and contrast | untested |
 | 5.5 | All 108 chord pitch sets and backup shapes, autocomplete, audible preview buffer, inline groove and tab edits, independent copies, section versus song duration | passed |
+| 6 | Five saved ideas, two in E, filtered playback at 80 BPM, independent song edits, open-only requests, no matches, preference removal and separate history deletion | passed |
 
 ## Implementation notes
 

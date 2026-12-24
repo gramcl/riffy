@@ -9,6 +9,8 @@ import {
   FileUp,
   GitCompareArrows,
   Guitar,
+  Library,
+  UserRound,
   RotateCcw,
   Minus,
   Pencil,
@@ -28,7 +30,9 @@ import { Transport } from "./audio";
 import { GroovePanel } from "./GroovePanel";
 import { RiffPanel } from "./RiffPanel";
 import { SongPanel } from "./SongPanel";
-import { compileSong } from "./song";
+import { compileSong, occurrence, section, snapshot } from "./song";
+import { ClipLibrary, Profile } from "./PersonalPanel";
+import { defaultPlayer, type Idea, type Player } from "./personal";
 import { compileRiff, emptyRiff, type Riff } from "./riff";
 import type { Pattern } from "./groove";
 import { Teacher } from "./TeacherPanel";
@@ -147,13 +151,49 @@ function download(p: Project) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+type Store<T> = { initial?: T; save: (value: T) => Promise<unknown> };
+export type LocalData = { library?: Store<Idea[]>; player?: Store<Player> };
+
+function useLocal<T>(store: Store<T> | undefined, fallback: T) {
+  const [value, set] = useState(store?.initial ?? fallback);
+  const [failed, fail] = useState(!store);
+  useEffect(() => {
+    if (!store || value === (store.initial ?? fallback)) return;
+    let active = true;
+    store.save(value).then(
+      () => {
+        if (active) fail(false);
+      },
+      () => {
+        if (active) fail(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [store, value, fallback]);
+  return [value, set, failed] as const;
+}
+const noIdeas: Idea[] = [];
+
 export function App({
   initial,
   save,
+  local = {},
 }: {
   initial: Project;
+  local?: LocalData;
   save?: (p: Project) => Promise<unknown>;
 }) {
+  const [ideas, setIdeas, libraryError] = useLocal(local.library, noIdeas);
+  const [player, setPlayer, playerError] = useLocal(
+    local.player,
+    defaultPlayer,
+  );
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [panel, openPanel] = useState<string>();
+  const [playingIdea, listenTo] = useState<string>();
+  const [added, selectAdded] = useState("");
   const [p, set] = useState(initial),
     [past, history] = useState<Project[]>([]),
     [future, redoStack] = useState<Project[]>([]);
@@ -230,6 +270,7 @@ export function App({
     };
   }, [p, initial, save]);
   function stop() {
+    listenTo(undefined);
     clearTimeout(pending.current);
     audio.stop();
     setSample(undefined);
@@ -379,6 +420,7 @@ export function App({
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (dialog.current?.open) return;
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
@@ -649,31 +691,128 @@ export function App({
             </small>
           )}
         </section>
-        <div
-          className="row mode workspaceMode"
-          role="group"
-          aria-label="Editor"
-        >
-          {["Chords", "Riff tab", "Song"].map((label) => (
-            <button
-              key={label}
-              aria-pressed={mode === label}
-              onClick={() => {
-                if (mode === label) return;
-                stop();
-                suggest(undefined);
-                propose(undefined);
-                previewRiff(undefined);
-                hearOriginal(false);
-                show(label);
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="row workspaceTools">
+          <div
+            className="row mode workspaceMode"
+            role="group"
+            aria-label="Editor"
+          >
+            {["Chords", "Riff tab", "Song"].map((label) => (
+              <button
+                key={label}
+                aria-pressed={mode === label}
+                onClick={() => {
+                  if (mode === label) return;
+                  stop();
+                  suggest(undefined);
+                  propose(undefined);
+                  previewRiff(undefined);
+                  hearOriginal(false);
+                  show(label);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="row personalTools">
+            {["Clip library", "Player profile"].map((label) => (
+              <button
+                key={label}
+                onClick={() => {
+                  stop();
+                  propose(undefined);
+                  warn("");
+                  openPanel(label);
+                  dialog.current?.showModal();
+                }}
+              >
+                {label === "Clip library" ? <Library /> : <UserRound />}
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
+        {(libraryError || playerError) && (
+          <p role="alert">
+            {libraryError && "Clip library: changes won’t be saved. "}
+            {playerError &&
+              "Player profile and lessons: changes won’t be saved."}
+          </p>
+        )}
+        <dialog
+          className="personal"
+          ref={dialog}
+          aria-label={panel}
+          onClose={() => {
+            stop();
+            openPanel(undefined);
+          }}
+        >
+          <div className="row panelTitle">
+            <h2>{panel}</h2>
+            <button aria-label="Close" onClick={() => dialog.current?.close()}>
+              <X />
+            </button>
+          </div>
+          {panel === "Clip library" && (
+            <ClipLibrary
+              project={p}
+              mode={mode}
+              ideas={ideas}
+              update={setIdeas}
+              playing={playingIdea}
+              preview={({ clip, bpm }) => {
+                stop();
+                if (playingIdea === clip.id) return;
+                listenTo(clip.id);
+                start(
+                  clip.kind === "riff"
+                    ? compileRiff(clip.riff, bpm)
+                    : compile(
+                        {
+                          ...p,
+                          song: undefined,
+                          bars: clip.bars.slice(0, 2),
+                          bpm,
+                        },
+                        sound.strum,
+                      ),
+                  sound,
+                  false,
+                  -1,
+                );
+              }}
+              copy={({ clip, name }) => {
+                const next = section(name, snapshot(clip)),
+                  item = occurrence(next);
+                change({
+                  ...p,
+                  song: {
+                    sections: [...(p.song?.sections ?? []), next],
+                    order: [...(p.song?.order ?? []), item],
+                  },
+                });
+                selectAdded(item.id);
+                show("Song");
+                dialog.current?.close();
+              }}
+            />
+          )}
+          {panel === "Player profile" && (
+            <Profile player={player} update={setPlayer} />
+          )}
+          {error && <p role="alert">{error}</p>}
+          {(panel === "Clip library" ? libraryError : playerError) && (
+            <p role="alert">
+              Storage unavailable. Changes only last until you reload.
+            </p>
+          )}
+        </dialog>
         {arranging && (
           <SongPanel
+            key={added}
+            initialSelection={added}
             project={p}
             hear={hear}
             playSection={playSection}
@@ -848,7 +987,14 @@ export function App({
               />
             )}
             <Teacher
-              key={p.revision}
+              key={`${p.revision}-${player.level}-${player.openOnly}`}
+              player={player}
+              record={(entry) =>
+                setPlayer((old) => ({
+                  ...old,
+                  lessons: [entry, ...old.lessons],
+                }))
+              }
               project={p}
               preview={teacherPreview ? preview : undefined}
               audition={(c) => {

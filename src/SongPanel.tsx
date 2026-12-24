@@ -151,6 +151,7 @@ function Sheet({
 
 export function SongPanel({
   project,
+  initialSelection,
   hear,
   playSection,
   slot,
@@ -162,6 +163,7 @@ export function SongPanel({
   configure,
 }: {
   project: Project;
+  initialSelection: string;
   hear: (symbol: Chord) => void;
   playSection: (s: Section, first: number) => void;
   slot: number;
@@ -175,7 +177,7 @@ export function SongPanel({
   const song = project.song ?? { sections: [], order: [] };
   const rows = timeline(song);
   const total = rows.at(-1)?.last ?? 0;
-  const [selection, select] = useState("");
+  const [selection, select] = useState(initialSelection);
   const [writing, write] = useState<"new" | "append">();
   const [preset, choose] = useState("Verse");
   const editor = useRef<HTMLElement>(null);

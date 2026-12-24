@@ -1072,9 +1072,135 @@ form button svg {
 .compare[hidden] {
   display: none;
 }
+.workspaceTools,
+.personal .row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.workspaceTools {
+  gap: 0;
+  margin: 14px 0;
+  row-gap: 10px;
+}
+.personal {
+  width: min(590px, 96%);
+  max-height: 88dvh;
+  border: 0;
+  border-radius: 20px;
+  padding: 0 24px 24px;
+  color: inherit;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.personal::backdrop {
+  background: #251d4190;
+}
+.panelTitle {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  z-index: 1;
+}
+.personal label {
+  font-size: 14px;
+  font-weight: 650;
+  min-width: 0;
+}
+.personal label.row {
+  margin: 12px 0;
+  min-height: 42px;
+}
+.personal label:has([type="checkbox"]) {
+  justify-content: start;
+}
+.personal input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+.personal :is(input:not([type="checkbox"]), select) {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #d9d6e5;
+  background: white;
+  border-radius: 9px;
+  font:
+    400 16px "DM Sans Variable",
+    sans-serif;
+  color: inherit;
+  padding: 9px;
+  height: 44px;
+}
+.personal .clipForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  margin: 12px 0;
+  background: #f5f3fc;
+  border-radius: 12px;
+  border: none;
+}
+.clipForm .wide {
+  grid-column: 1/-1;
+}
+.clipForm label > * {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.personal .filters {
+  margin: 18px 0 8px;
+  flex-wrap: nowrap;
+}
+.filters input {
+  flex: 1;
+}
+.personal article {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 15px;
+}
+.personal article p {
+  margin: 6px 0;
+  color: var(--accent);
+  font-weight: 650;
+}
+.personal .clipActions {
+  margin-top: 14px;
+  justify-content: start;
+}
+.clipActions button:last-child {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .personal {
+    padding: 0 14px 14px;
+    max-width: 96%;
+  }
+  .personal article {
+    padding: 12px;
+  }
+  .personal .clipActions {
+    gap: 5px;
+  }
+  .clipActions button {
+    padding: 0 8px;
+  }
+  .personalTools,
+  .workspaceTools .workspaceMode {
+    width: 100%;
+  }
+  .workspaceTools button {
+    flex: 1;
+    padding-inline: 5px;
+  }
+}
 .workspaceMode {
   width: fit-content;
-  margin: 16px 0;
+  margin: 0;
   background: #eae8f2;
 }
 .workspaceMode button {

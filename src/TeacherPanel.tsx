@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Ear, Play, ArrowUpRight, Plus } from "lucide-react";
 import { type Chord, type Project, shapeId } from "./music";
+import type { Player } from "./personal";
 import {
   turn,
   lesson,
@@ -14,6 +15,8 @@ import {
 } from "./teacher";
 
 type Props = {
+  player: Player;
+  record: (entry: Player["lessons"][number]) => void;
   project: Project;
   preview?: Chord;
   audition: (symbol: Chord) => void;
@@ -23,6 +26,8 @@ type Props = {
 };
 
 export function Teacher({
+  player,
+  record,
   project,
   preview,
   audition,
@@ -30,7 +35,7 @@ export function Teacher({
   apply,
   reject,
 }: Props) {
-  const [level, setLevel] = useState<Turn["level"]>("Guide");
+  const [level, setLevel] = useState<Turn["level"]>(player.level);
   const [limit, setLimit] = useState<Turn["limit"]>("All shapes");
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<{ request: Turn; answer: Reply }>();
@@ -41,6 +46,7 @@ export function Teacher({
   const n = project.bars.length,
     home = project.bars[0]?.symbol;
   const answer = result?.answer;
+  const progression = project.bars.map((b) => b.symbol).join(" ");
   const pool = result ? endings(result.request) : [];
   const selected =
     preview && answer?.choices.find((c) => c.candidateId === shapeId(preview));
@@ -76,6 +82,7 @@ export function Teacher({
       restriction,
       text.trim() || "Where could this go?",
       chosen,
+      player.openOnly,
     );
     loading(true);
     let next: Reply;
@@ -96,6 +103,22 @@ export function Teacher({
       next = lesson(request);
     }
     if (controller.signal.aborted) return;
+    const options = endings(request);
+    if (options.length)
+      record({
+        date: Date.now(),
+        progression,
+        concept: mode === "Hint" ? "Voice leading" : "Loop endings",
+        advice:
+          mode === "Hint"
+            ? `Keep a string ringing or move one fret on the return to ${home}.`
+            : next.choices
+                .map(
+                  (c) =>
+                    `${options.find((o) => o.candidateId === c.candidateId)!.symbol}: ${c.cue}`,
+                )
+                .join(" "),
+      });
     setResult({ request, answer: next });
     loading(false);
     show(!!chosen);
@@ -158,6 +181,9 @@ export function Teacher({
               <ArrowUpRight />
             </button>
           </div>
+          {player.openOnly && (
+            <p>Open shapes only · Change this in Player profile.</p>
+          )}
           {busy && (
             <div className="row pending" role="status">
               Finding endings…{" "}
@@ -181,7 +207,7 @@ export function Teacher({
                   </button>
                 )}
               </div>
-              {level === "Hint" ? (
+              {level === "Hint" && pool.length > 0 ? (
                 <div className="hint">
                   <p>
                     Try a different last shape. Keep one string ringing or move
@@ -204,7 +230,7 @@ export function Teacher({
                       {answer.choices.length
                         ? "Only one other shape fits"
                         : "No other shapes fit"}{" "}
-                      this limit after excluding the first and last chords.{" "}
+                      your filters after excluding the first and last chords.{" "}
                       <button
                         onClick={() => {
                           setLimit("All shapes");
@@ -216,7 +242,9 @@ export function Teacher({
                           );
                         }}
                       >
-                        Allow all shapes
+                        {player.openOnly
+                          ? "Remove finger limit"
+                          : "Allow all shapes"}
                       </button>
                     </p>
                   )}
@@ -261,7 +289,11 @@ export function Teacher({
                               </button>
                               <p>{choice.cue}</p>
                               {reveal && (
-                                <p className="fact">{c.explanation}</p>
+                                <p className="fact">
+                                  <b>Why {symbol}?</b> {c.explanation}
+                                  {player.openOnly &&
+                                    " This voicing matches your open-shapes preference."}
+                                </p>
                               )}
                               {(reveal || level === "Show me") && (
                                 <p>
@@ -293,7 +325,18 @@ export function Teacher({
                                 answer,
                                 selected.candidateId,
                               );
-                              if (symbol) apply(symbol);
+                              if (symbol) {
+                                const choice = pool.find(
+                                  (c) => c.symbol === symbol,
+                                )!;
+                                record({
+                                  date: Date.now(),
+                                  concept: choice.role,
+                                  progression: `${progression} → ${symbol}`,
+                                  advice: `Applied ${symbol}. ${choice.explanation}`,
+                                });
+                                apply(symbol);
+                              }
                             }}
                           >
                             <Plus />
