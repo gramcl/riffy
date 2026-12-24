@@ -55,7 +55,7 @@ const eighth = ticksPerBeat / 2;
 const drums = ["kick", "snare", "hat"] as const;
 type Hit = { lane: (typeof drums)[number]; tick: number; velocity: number };
 
-export function compileBand(song: Song, pattern: Band, bpm: number) {
+export function compileBand(song: Song, pattern: Band, bpm: number, capo = 0) {
   const bass: { tick: number; pitch: number }[] = [],
     hits: Hit[] = [];
   for (const { section, first } of timeline(song)) {
@@ -74,7 +74,7 @@ export function compileBand(song: Song, pattern: Band, bpm: number) {
           clip.kind === "chords" ? chordParts(clip.bars[i].symbol) : undefined;
         const root = chord?.root ?? low!.pitch % 12;
         // Keep the root in the octave starting on the bass's low E.
-        const pitch = 28 + ((root + 8) % 12);
+        const pitch = 28 + ((root + capo + 8) % 12);
         for (let step = 0; step < 8; step++) {
           const tick = start + i * barTicks + step * eighth;
           // In a shuffle the offbeat lands on the last eighth-note triplet.
@@ -103,8 +103,8 @@ export function compileBand(song: Song, pattern: Band, bpm: number) {
 }
 
 // Render into the guide's exact frame count, including trailing rests.
-export function bandOutput(song: Song, pattern: Band, bpm: number) {
-  const { bass, hits } = compileBand(song, pattern, bpm);
+export function bandOutput(song: Song, pattern: Band, bpm: number, capo = 0) {
+  const { bass, hits } = compileBand(song, pattern, bpm, capo);
   return (ctx: BaseAudioContext, guide: AudioBuffer) => {
     const rate = guide.sampleRate;
     const frame = (tick: number) =>

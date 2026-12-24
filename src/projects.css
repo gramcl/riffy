@@ -1,0 +1,168 @@
+.projectButton {
+  color: var(--accent);
+  background: #f2efff;
+  border-color: #e0d9ff;
+}
+.projects {
+  padding: 0;
+  margin: 16px 0 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.projects .mode {
+  margin: 0;
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+.projects .mode button {
+  flex: auto;
+  white-space: nowrap;
+}
+.projectHero {
+  display: grid;
+  gap: 12px;
+  background: #f4f1ff;
+  border-radius: 15px;
+  padding: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.projects b {
+  display: block;
+  font-size: 20px;
+}
+.projects form {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+  background: none;
+}
+.projects form input {
+  flex: 1;
+  width: 0;
+}
+.projects article,
+.projects h3,
+.projects p {
+  margin: 0;
+}
+.projects h3 {
+  font: 700 18px var(--display);
+  margin-top: 6px;
+}
+.projects article .row {
+  justify-content: start;
+  margin-top: 10px;
+}
+.projects article .row button:last-child {
+  margin-left: auto;
+}
+.projects article > button {
+  margin-top: 8px;
+}
+.projects .exportButtons button {
+  flex: 1;
+}
+.projects label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.projects select {
+  flex: 1;
+}
+.mix label.capo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 700;
+}
+.capo select {
+  font: inherit;
+  color: inherit;
+  background: white;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  padding: 0 6px;
+  border-radius: 9px;
+}
+.sound {
+  gap: 18px;
+}
+.sound .mix {
+  gap: 14px;
+}
+@media (max-width: 1150px) {
+  .sound .mix {
+    flex-basis: 100%;
+  }
+  .files button:not(.projectButton) span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .sound .mix[data-open="true"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mix label.capo {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .mix button {
+    justify-self: start;
+  }
+  .sound {
+    gap: 10px;
+  }
+}
+@media (max-width: 540px) {
+  .projects .mode button,
+  .projects article button,
+  .projects .exportButtons button {
+    font-size: 13px;
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .projects article .row {
+    gap: 5px;
+  }
+  .projects .primary {
+    padding-inline: 12px;
+  }
+  .projects .projectHero {
+    padding: 12px;
+  }
+  .mix label.capo {
+    flex-direction: column;
+  }
+  .files .projectButton span {
+    display: inline;
+  }
+  .files .projectButton {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .files .projectButton svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .files .projectButton span {
+    display: none;
+  }
+  .files .projectButton svg {
+    display: block;
+  }
+  .projects .mode button {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+}

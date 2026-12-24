@@ -3,11 +3,59 @@ import { backup, example, restore } from "./music";
 import {
   compileRiff,
   exampleRiff,
+  printTab,
   pushLastAttack,
   repeatBar,
   rest,
+  riffSchema,
 } from "./riff";
 import { schedule } from "./timing";
+
+test("expressive tab survives a backup and repeats as relative pitch moves", () => {
+  const riff = exampleRiff();
+  riff.tuning = "Open D";
+  riff.notes[0].gesture = { kind: "hammer-on", target: 3 };
+  riff.notes[0].pick = "soft";
+  riff.notes[1].gesture = { kind: "pull-off", target: 0 };
+  riff.notes[1].pick = "hard";
+  riff.notes[2].gesture = { kind: "slide", target: 14 };
+  riff.notes[3].gesture = { kind: "bend", semitones: 2 };
+  riff.notes[4].gesture = { kind: "vibrato" };
+  const loaded = restore(
+    JSON.parse(JSON.stringify(backup({ ...example(), riff }))),
+  ).riff!;
+  expect(loaded).toEqual(riff);
+  const repeated = repeatBar(loaded);
+  const { events } = schedule(compileRiff(repeated, 120));
+  expect(events.slice(12, 17).map((n) => n.gesture?.semitones)).toEqual([
+    3, -2, 12, 2, 0.32,
+  ]);
+  expect(events[0].level).toBeLessThan(events[2].level);
+  expect(events[1].level).toBeGreaterThan(events[2].level);
+  const tab = printTab(repeated, 8);
+  for (const mark of ["D|0h3s", "2p0!", "2/14", "3b2", "5~"])
+    expect(tab).toContain(mark);
+  expect(new Set(tab.split("\n").map((row) => row.length)).size).toBe(1);
+});
+
+test("invalid dynamics, gestures, directions and fret targets are rejected", () => {
+  const riff = exampleRiff();
+  for (const patch of [
+    { pick: "loud" },
+    { gesture: { kind: "hammer-on", target: 1 } },
+    { gesture: { kind: "pull-off", target: 3 } },
+    { gesture: { kind: "slide", target: 2 } },
+    { gesture: { kind: "slide", target: 25 } },
+    { gesture: { kind: "slide", target: 0 } },
+    { gesture: { kind: "bend", semitones: 4 } },
+    { gesture: { kind: "vibrato", target: 2 } },
+    { fret: 0, gesture: { kind: "vibrato" } },
+  ])
+    expect(
+      riffSchema.safeParse({ ...riff, notes: [{ ...riff.notes[1], ...patch }] })
+        .success,
+    ).toBe(false);
+});
 
 test("the repeated power chords keep their pitches and bar one through both variations", () => {
   const phrase = repeatBar(exampleRiff());

@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Mic, Play, Repeat2, Square, Trash2 } from "lucide-react";
-import { capture, downloadTake, type Take, type TakeStore } from "./takes";
+import {
+  capture,
+  downloadTake,
+  type Backing,
+  type Take,
+  type TakeStore,
+} from "./takes";
+import { withCapo } from "./capo";
 import type { Project } from "./music";
 import { compileRiff, type Riff } from "./riff";
 import { schedule } from "./timing";
@@ -55,12 +62,14 @@ export function useTakes(store?: TakeStore) {
 function Player({
   take,
   save,
+  backing,
   project,
   apply,
   copy,
 }: {
   take: Take;
   save: (take: Take) => void;
+  backing?: Backing;
   project: Project;
   apply: (riff: Riff) => void;
   copy: CopyToSong;
@@ -68,8 +77,9 @@ function Player({
   const [buffer, load] = useState<AudioBuffer>();
   const [error, warn] = useState("");
   const [loop, repeat] = useState(false);
-  const [playing, setPlaying] = useState<"original" | "draft">();
-  const source = useRef<AudioBufferSourceNode | null>(null);
+  const [playing, setPlaying] = useState<"original" | "draft" | "together">();
+  const sources = useRef<AudioBufferSourceNode[]>([]);
+  const [sync, adjust] = useState(take.syncMs ?? 0);
   const ctx = useRef<AudioContext | null>(null);
   const [trim, edit] = useState({ start: take.start, end: take.end });
   useEffect(() => {
@@ -90,55 +100,87 @@ function Player({
             );
         },
       );
+    window.addEventListener("pagehide", stop);
     return () => {
       active = false;
-      if (source.current?.buffer) source.current.stop();
-      source.current = null;
+      window.removeEventListener("pagehide", stop);
+      stop();
       void context.close();
     };
   }, [take.audio]);
   function stop() {
-    if (source.current?.buffer) source.current.stop();
-    source.current = null;
+    for (const node of sources.current) node.stop();
+    sources.current = [];
     setPlaying(undefined);
   }
   if (!buffer) return <p>{error || "Opening audio…"}</p>;
   const duration = buffer.duration,
-    start = trim.start,
-    end = trim.end ?? duration;
+    start = Math.min(trim.start, Math.max(0, duration - 0.05)),
+    end = Math.min(trim.end ?? duration, duration);
   const samples = buffer.getChannelData(0);
   const previewEnd = Math.min(end, start + 480 / project.bpm);
   async function play(
     audio: AudioBuffer,
     from: number,
     to: number,
-    riff?: Riff,
+    preview?: Riff | "together",
   ) {
     stop();
-    const kind = riff ? "draft" : "original";
+    warn("");
+    const kind =
+      preview === "together" ? preview : preview ? "draft" : "original";
     if (playing === kind) return;
     const context = ctx.current!;
-    void context.resume();
-    const node = context.createBufferSource();
-    source.current = node;
+    const nodes = sources.current;
     setPlaying(kind);
-    if (riff) {
-      const render = await guitarOutput(defaults, () => {})(
-        schedule(compileRiff(riff, project.bpm)),
-      );
-      if (source.current !== node) return;
-      audio = render(context);
+    try {
+      await context.resume();
+      if (sources.current !== nodes) return;
+      let song: AudioBuffer | undefined;
+      const downbeat = (take.songStart ?? 0) - sync / 1000;
+      if (preview === "together") {
+        song = await backing!(context);
+        if (sources.current !== nodes) return;
+        // Keep the same song position after trimming. Loop only the shared interval.
+        from = Math.max(from, downbeat);
+        to = Math.min(to, song.duration + downbeat);
+        if (to <= from) {
+          stop();
+          warn("No overlap with the current song. Adjust trim or sync.");
+          return;
+        }
+      } else if (preview) {
+        const render = await guitarOutput(defaults, () => {})(
+          schedule(withCapo(compileRiff(preview, project.bpm), project.capo)),
+        );
+        if (sources.current !== nodes) return;
+        audio = render(context);
+      }
+      const when = context.currentTime + 0.03;
+      const startSource = (buffer: AudioBuffer, offset: number) => {
+        const node = context.createBufferSource();
+        node.buffer = buffer;
+        node.loop = loop;
+        node.loopStart = offset;
+        node.loopEnd = offset + (to - from);
+        node.connect(context.destination);
+        if (loop) node.start(when, offset);
+        else node.start(when, offset, to - from);
+        nodes.push(node);
+      };
+      startSource(audio, from);
+      if (song) startSource(song, from - downbeat);
+      nodes[0].onended = () => {
+        if (sources.current === nodes) stop();
+      };
+    } catch {
+      if (sources.current !== nodes) return;
+      stop();
+      warn("Could not play the preview. Try again.");
     }
-    node.buffer = audio;
-    node.loop = loop;
-    node.loopStart = from;
-    node.loopEnd = to;
-    node.connect(context.destination);
-    node.onended = () => {
-      if (source.current === node) setPlaying(undefined);
-    };
-    if (loop) node.start(0, from);
-    else node.start(0, from, to - from);
+  }
+  function commitSync() {
+    if (sync !== (take.syncMs ?? 0)) save({ ...take, syncMs: sync });
   }
   function update(next: typeof trim) {
     stop();
@@ -210,11 +252,39 @@ function Player({
       <div className="row takeButtons">
         <button
           className="primary"
-          onClick={() => (playing ? stop() : play(buffer, start, end))}
+          onClick={() =>
+            playing && playing !== "together"
+              ? stop()
+              : play(buffer, start, end)
+          }
         >
-          {playing ? <Square /> : <Play />}
-          {playing ? "Stop take" : "Play take"}
+          {playing && playing !== "together" ? (
+            <>
+              <Square />
+              Stop take
+            </>
+          ) : (
+            <>
+              <Play />
+              Play take
+            </>
+          )}
         </button>
+        {backing && take.songStart !== undefined && (
+          <button onClick={() => play(buffer, start, end, "together")}>
+            {playing === "together" ? (
+              <>
+                <Square />
+                Stop together
+              </>
+            ) : (
+              <>
+                <Play />
+                Play together
+              </>
+            )}
+          </button>
+        )}
         <button
           aria-pressed={loop}
           onClick={() => {
@@ -238,13 +308,47 @@ function Player({
       <small>
         {(end - start).toFixed(2)} s selected · {duration.toFixed(2)} s original
       </small>
+      {error && <p role="alert">{error}</p>}
+      {take.songStart !== undefined &&
+        (backing ? (
+          <div className="captureBox">
+            <label>
+              Take sync ·{" "}
+              {sync === 0
+                ? "0 ms"
+                : `${Math.abs(sync)} ms ${sync < 0 ? "earlier" : "later"}`}
+              <input
+                type="range"
+                aria-label="Take sync"
+                min="-500"
+                max="500"
+                step="5"
+                value={sync}
+                onChange={(e) => {
+                  stop();
+                  adjust(+e.target.value);
+                }}
+                onPointerUp={commitSync}
+                onKeyUp={commitSync}
+                onBlur={commitSync}
+              />
+            </label>
+            <small>
+              Plays with the current song. If the take sounds late, move left;
+              if early, move right. Replay to check.
+            </small>
+          </div>
+        ) : (
+          <small>Recorded over a song. Open a song to play together.</small>
+        ))}
       <Transcription
         key={`${start}-${end}`}
         project={project}
+        capo={project.capo}
         buffer={buffer}
         start={start}
         end={previewEnd}
-        playing={playing}
+        playing={playing === "together" ? undefined : playing}
         stop={stop}
         play={(riff) =>
           play(
@@ -264,6 +368,7 @@ function Player({
 export function TakesPanel({
   project,
   takes,
+  backing,
   initial,
   lock,
   apply,
@@ -271,6 +376,7 @@ export function TakesPanel({
 }: {
   project: Project;
   takes: ReturnType<typeof useTakes>;
+  backing?: Backing;
   initial?: string;
   lock: (busy: boolean) => void;
   apply: (riff: Riff) => void;
@@ -294,7 +400,7 @@ export function TakesPanel({
       interrupt();
     };
   }, []);
-  function record() {
+  function record(song?: Backing) {
     warn("");
     if (
       !navigator.mediaDevices?.getUserMedia ||
@@ -307,16 +413,16 @@ export function TakesPanel({
       return;
     }
     const ctx = new AudioContext();
-    report("Waiting for microphone…");
+    report(song ? "Preparing song…" : "Waiting for microphone…");
     lock(true);
     cancel.current = capture(
       ctx,
-      count ? project.bpm : 0,
+      song || count ? project.bpm : 0,
       (level, text) => {
         report(text);
         if (meter.current) meter.current.value = level;
       },
-      (audio, message) => {
+      (audio, message, songStart) => {
         void ctx.close();
         cancel.current = null;
         report("");
@@ -328,13 +434,15 @@ export function TakesPanel({
           void takes.save({
             id,
             created,
-            name: `Take ${new Date(created).toLocaleTimeString()}`,
-            start: 0,
+            name: `Take ${new Date(created).toLocaleTimeString()}${song ? " · Song" : ""}`,
+            start: Math.max(0, songStart ?? 0),
+            songStart,
             audio,
           });
           select(id);
         }
       },
+      song,
     );
   }
   return (
@@ -347,7 +455,7 @@ export function TakesPanel({
               {status.startsWith("Recording") ? "Stop recording" : "Cancel"}
             </button>
           ) : (
-            <button className="record" onClick={record}>
+            <button className="record" onClick={() => record()}>
               <Mic />
               Record
             </button>
@@ -360,17 +468,31 @@ export function TakesPanel({
             </button>
           )}
         </div>
+        {!status && backing && (
+          <>
+            <button className="record" onClick={() => record(backing)}>
+              <Mic />
+              Record over song
+            </button>
+            <small>
+              Use wired headphones to keep the song out of the mic. Four clicks,
+              then play from the start. Recording stops at the end of the song.
+            </small>
+          </>
+        )}
         {status ? (
           <label>
             Input level
             <meter ref={meter} min="0" max="1" />
           </label>
         ) : (
-          <small>
-            {count
-              ? "Four clicks before recording. Use headphones."
-              : "The microphone turns on only when you press Record."}
-          </small>
+          !backing && (
+            <small>
+              {count
+                ? "Four clicks before recording. Use headphones."
+                : "The microphone turns on only when you press Record."}
+            </small>
+          )
         )}
       </div>
       {(error || takes.error) && <p role="alert">{error || takes.error}</p>}
@@ -402,6 +524,7 @@ export function TakesPanel({
           <Player
             key={take.id}
             take={take}
+            backing={backing}
             save={takes.save}
             project={project}
             apply={apply}
@@ -452,8 +575,8 @@ export function TakesPanel({
         </>
       )}
       <p>
-        Audio stays in this browser. Project JSON excludes recordings, trim
-        points and section links. Download originals separately.
+        Audio stays in this browser. Use Projects → Backup &amp; export to save
+        recordings, trims and section links. JSON saves only the score.
       </p>
     </div>
   );

@@ -10,6 +10,10 @@ export type NoteSequence = {
     durationTicks: number;
     level: number;
     release?: number; // seconds
+    gesture?: {
+      kind: "hammer-on" | "pull-off" | "slide" | "bend" | "vibrato";
+      semitones: number; // relative to pitch, including after transposition
+    };
   }[];
 };
 

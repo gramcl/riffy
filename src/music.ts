@@ -222,6 +222,7 @@ export const projectSchema = z.object({
   id,
   title: z.string().trim().min(1).max(100),
   revision: z.int().positive(),
+  capo: z.int().min(0).max(12).optional(),
   bpm: z.int().min(40).max(200),
   meter: z.tuple([z.literal(4), z.literal(4)]),
   riff: riffSchema.optional(),
@@ -370,6 +371,8 @@ export function compile(p: Project, strum = 0, loop = false): NoteSequence {
                   : 0.085,
             level:
               (accent ? 1.5 : 1) *
+              (stroke === "Up" ? 0.84 : 1) *
+              (slot % 2 ? 0.94 : 1) *
               (1 - string * 0.035) *
               (1 + 0.04 * Math.sin(index * 7 + string * 3)),
           };

@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 9.5, editing, recording, transcription, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 9.7, editing, recording, transcription, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 Start with chords, a riff, a recording or an empty song. **Add to song** copies your progression, riff or transcription draft into a new section. Choose a section name and confirm the bar count. Edit the copy independently, or use **Undo** in Song to remove it. You can also write directly in Song. On phones, tap the sliders beside the guitar voices for Tone, Room and Strum.
 
@@ -13,7 +13,7 @@ Start with chords, a riff, a recording or an empty song. **Add to song** copies 
 
 Type space-separated chords and press Enter to append them. Select a bar to see its frets and move, duplicate or remove it. Choose **Replace bar** before tapping a replacement. Tab and Enter operate the buttons. Outside text fields, Ctrl/Cmd+Z undoes and Shift+Ctrl/Cmd+Z redoes. Escape stops playback outside inputs.
 
-The browser saves one current idea per origin in IndexedDB. Use **Export** before switching browsers, changing preview URLs or clearing site data. Import replaces the current idea and can be undone until reload. Previews and undo history stay in memory.
+The browser autosaves projects in IndexedDB for this site. Before switching browsers, changing preview URLs or clearing site data, download a full backup of each project you want to keep. **Import JSON** replaces the current score and can be undone until reload. Previews and undo history stay in memory.
 
 ## Phase 2: choose an ending by ear
 
@@ -80,17 +80,17 @@ For a matched rhythm section, choose the same style in both menus. **Grunge** le
 
 Open **Takes** from any editor. Turn on **Count-in** for four clicks at the project tempo, or press **Record** to start immediately. Only Record requests microphone access. Watch the input meter, play your idea and press **Stop recording** to release the microphone.
 
-Move **Start** and **End** to isolate a phrase. Turn on **Repeat** and press **Play take** to practise over it. **Reset trim** restores the full recording. Choose **Attach to section** to reopen the take from Song, including from linked repeats. The recording plays separately from the arrangement. Deleting a take removes its audio and link without changing the song.
+Move **Start** and **End** to isolate a phrase. Turn on **Repeat** and press **Play take** to practise over it. **Reset trim** restores the full recording. Choose **Attach to section** to reopen the take from Song, including from linked repeats. Linking a take does not mix it into the arrangement. Deleting a take removes its audio and link without changing the song.
 
-**Download original** saves the full, untrimmed audio. Project JSON excludes recordings, trim points and links. These stay in this browser, so download anything you want to keep before clearing site data. If storage fills up, download the unsaved take before reloading or free space and retry.
+**Download original** saves the full, untrimmed audio. Use a `.riffy` backup to keep recordings, trims and links together. If storage fills up, download the unsaved take before reloading or free space and retry.
 
 ## Phase 9: turn a take into a tab draft
 
-Set the project tempo and choose Standard or Drop D in **Riff tab**. Play one note at a time and damp unused strings. You can pick a ringing note again without leaving a gap. In **Takes**, trim the start to beat one and choose **Transcribe to tab**. Riffy analyses up to two bars from that point on your device. It does not detect tempo, chords or separate instruments in a mix.
+Set the project tempo, capo and tuning in **Riff tab**. Play one note at a time and damp unused strings. You can pick a ringing note again without leaving a gap. In **Takes**, trim the start to beat one and choose **Transcribe to tab**. Riffy analyses up to two bars from that point on your device. It does not detect tempo, chords or separate instruments in a mix.
 
 Compare **Original** with **Tab preview**. Each row is one bar of eighth notes. A question mark flags uncertain pitch or timing. Tap a beat to change pitch, move it, adjust length or choose another string and fret. Choose **Rest** to remove an attack. Tap an empty beat and pick a pitch to add one. The suggested fingering favours low frets; audio alone cannot tell which string you used.
 
-Only **Apply to riff** or **Replace riff** changes the project. **Undo** restores the previous riff. Closing Takes, changing the selection or switching recordings discards the draft. The original audio and existing song sections stay intact.
+Choose **Add to song** to keep the draft as a separate section, or apply it to the riff editor. **Undo** reverses the edit. Closing Takes, changing the selection or switching recordings discards the draft. The original audio and existing song sections stay intact.
 
 ### Microphone benchmark: 77 of 80 notes matched
 
@@ -111,6 +111,20 @@ In one scripted Chromium touch comparison on arrangements 1, 2 and 6, each targe
 
 Time a player entering three riffs both ways, including listening and corrections, before deciding whether assistance saves time.
 
+## Phase 9.6: keep multiple projects and back up recordings
+
+Open **Projects** to create, switch, rename, duplicate or archive songs. Your previous score and recordings start together in the first project. Use **Takes** beside another project to copy individual recordings. Projects have independent recordings and undo histories. The clip library and player profile stay shared.
+
+In **Backup & export**, choose **Download full backup** for the score, saved band, original recordings, trims, sync and section links. **Restore as new project** opens a `.riffy` backup or score-only JSON alongside your work. Backups exclude the shared library and profile. Sound and mixer controls reset when switching projects.
+
+Choose Chords, Riff or Song to export stereo WAV, MIDI notes or a text sheet. WAV uses the current sound and mix. MIDI approximates pitch changes with notes. Use the sheet for fingerings and the full backup for editable techniques. These three exports exclude microphone recordings.
+
+## Phase 9.7: record with the band and shape the guitar part
+
+In Song, put on wired headphones and choose **Takes → Record over song**. Play after four clicks. Recording stops at the end. Replay together and move **Take sync** left if the take sounds late or right if early. Replay follows the current arrangement, so duplicate the project before changing tempo or structure if you want to keep the original backing.
+
+Set a capo to raise guitar and bass together while keeping the written shapes and frets relative to the capo. In **Riff tab**, choose a tuning, select a note and set picking strength or a technique such as slide, bend, vibrato, hammer-on or pull-off. Try Drive and Delay alongside Room.
+
 ## Run and verify
 
 Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
@@ -123,13 +137,13 @@ npm run dev
 
 In a second terminal:
 
-| Command | Result on 22 December 2026 |
+| Command | Result on 24 December 2026 |
 | --- | --- |
 | `npm run typecheck` | passed, no diagnostics |
 | `npm run lint` | passed, no findings |
-| `npm test` | passed, 22 tests in 7 files |
+| `npm test` | passed, 47 tests in 10 files |
 | `npm run build` | passed, Vite warned about the inline sample bundle size and Lucide's `use client` directives |
-| `npm run e2e` | passed, 11 Chromium journeys against a fresh production build |
+| `npm run e2e` | passed, 26 Chromium journeys against a fresh production build |
 
 ## Phase checklist
 
@@ -174,6 +188,10 @@ In a second terminal:
 | 9 | Offline draft, playback comparison, alternate string, pitch and timing edits, discard, replace, undo and unchanged original | passed |
 | 9 | Held-out GuitarSet microphone excerpts, 85% precision and recall targets | passed |
 | 9 | Player correction time | untested |
+| 9.5 | Start from an idea and copy it into an independent song section | passed |
+| 9.6 | Migrate existing work, isolate projects, restore backups and export WAV, MIDI and text | passed |
+| 9.7 | Simulated recording with accompaniment, timing correction, expressive tab and capo playback | passed |
+| 9.6–10 | Guitar Pro transfer, physical microphone timing and drift on the target device | untested |
 
 ## Implementation notes
 

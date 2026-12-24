@@ -38,7 +38,7 @@ import {
   snapshot,
   timeline,
 } from "./song";
-import { emptyRiff, type Riff } from "./riff";
+import { emptyRiff, printTab } from "./riff";
 import { RiffPanel } from "./RiffPanel";
 import { SongChords, WriteChords } from "./SongChords";
 
@@ -116,23 +116,6 @@ export function SongCopy({
   );
 }
 
-function tab(riff: Riff, offset: number) {
-  return ["e", "B", "G", "D", "A", riff.tuning === "Drop D" ? "D" : "E"]
-    .map((name, row) => {
-      const cells = Array<string>(8).fill("---");
-      for (const n of riff.notes) {
-        const i = n.step - offset;
-        if (n.string !== 5 - row || i < 0 || i >= 8) continue;
-        cells[i] = `${n.accent ? ">" : ""}${n.fret}${n.palm ? "m" : ""}`.padEnd(
-          3,
-          "-",
-        );
-        cells.fill("~~~", i + 1, i + n.length);
-      }
-      return `${name}|${cells.map((c) => c.padEnd(4)).join("")}|`;
-    })
-    .join("\n");
-}
 function Sheet({
   project,
   rows,
@@ -144,8 +127,11 @@ function Sheet({
     <div className="songSheet">
       <h1>{project.title}</h1>
       <p>
-        {project.bpm} BPM · 4/4 · Standard tuning unless marked · Each tab
-        column is an eighth. ~ hold, &gt; accent, m palm mute.
+        {project.bpm} BPM · 4/4 ·{" "}
+        {project.capo ? `Capo ${project.capo} (relative frets) · ` : ""}Standard
+        tuning unless marked · Each tab column is an eighth. ~~~ hold, &gt;
+        accent, m palm mute, h hammer-on, p pull-off, / slide, b bend
+        (semitones), ~ vibrato, s soft, ! hard.
       </p>
       {rows.map(({ id, section, index, first, last }) => {
         const previous = rows.find((r) => r.section.id === section.id)!;
@@ -197,7 +183,7 @@ function Sheet({
                     ) : item?.clip.kind === "riff" ? (
                       <>
                         {item.clip.riff.tuning}
-                        <pre>{tab(item.clip.riff, pos * 8)}</pre>
+                        <pre>{printTab(item.clip.riff, pos * 8)}</pre>
                       </>
                     ) : (
                       "Rest"

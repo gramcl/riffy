@@ -9,6 +9,8 @@ export type Sound = {
   guitar: keyof typeof guitars;
   tone: number;
   room: number;
+  drive?: number;
+  delay?: number;
   strum: number;
 };
 export const defaults: Sound = {
@@ -120,12 +122,31 @@ function synth(pitch: number, length: number) {
 
 // Short, damped reflections share the same buffer as the dry signal, so Stop
 // also silences the room. A soft knee bounds peaks on dense six-string chords.
-function finish(pcm: Float32Array, { tone, room }: Sound, trim: number) {
+function finish(
+  pcm: Float32Array,
+  { tone, room, drive = 0, delay = 0 }: Sound,
+  trim: number,
+) {
+  const saturation = Math.max(0, Math.min(100, drive)) / 100;
+  const wet = Math.max(0, Math.min(100, delay)) / 100;
   const alpha = 1 - Math.exp((-2 * Math.PI * 800 * 12 ** (tone / 100)) / rate);
   let filtered = 0;
   for (let i = 0; i < pcm.length; i++) {
+    if (saturation) {
+      const clipped = 0.24 * Math.tanh(pcm[i] * (4 + 24 * saturation));
+      pcm[i] += saturation * (clipped - pcm[i]);
+    }
     filtered += alpha * (pcm[i] - filtered);
     pcm[i] = filtered;
+  }
+  if (wet) {
+    const line = new Float32Array(rate * 0.28);
+    for (let i = 0; i < pcm.length; i++) {
+      const j = i % line.length,
+        echo = line[j];
+      line[j] = pcm[i] + echo * 0.38;
+      pcm[i] += wet * echo * 0.62;
+    }
   }
   if (room) {
     const dry = pcm.slice();
@@ -147,6 +168,27 @@ function finish(pcm: Float32Array, { tone, room }: Sound, trim: number) {
       Math.min(1, i / 24, (pcm.length - 1 - i) / 96);
 }
 
+// Advance one continuous sample cursor: legato changes don't retrigger the pick.
+function pitchMotion(
+  kind: NonNullable<Schedule["events"][number]["gesture"]>["kind"],
+  i: number,
+  length: number,
+) {
+  const progress = i / length;
+  switch (kind) {
+    case "vibrato":
+      return (
+        Math.sin((2 * Math.PI * 5.5 * i) / rate) * Math.min(1, progress * 6)
+      );
+    case "bend":
+      return Math.min(1, Math.max(0, (progress - 0.12) / 0.46));
+    case "slide":
+      return Math.min(1, Math.max(0, (progress - 0.25) / 0.5));
+    default:
+      return Math.min(1, Math.max(0, (i - length * 0.45) / (rate * 0.006)));
+  }
+}
+
 function render(
   ctx: BaseAudioContext,
   score: Schedule,
@@ -155,9 +197,39 @@ function render(
 ) {
   const buffer = ctx.createBuffer(1, Math.round(score.duration * rate), rate);
   const pcm = buffer.getChannelData(0);
-  for (const { pitch, at, end, release = 0.085, level } of score.events) {
+  for (const {
+    pitch,
+    at,
+    end,
+    release = 0.085,
+    level,
+    gesture,
+  } of score.events) {
     const start = Math.round(at * rate);
     const length = Math.round(end * rate) - start;
+    if (gesture) {
+      const { kind, semitones } = gesture;
+      const maxRate = 2 ** (Math.max(0, semitones) / 12);
+      const sample =
+        bank?.get(pitch) ?? synth(pitch, Math.ceil(length * maxRate) + 2);
+      // Reach the target before a high, pitch-shifted sample decays, even
+      // when the tab holds it for several beats.
+      const motionLength = Math.min(length, rate, sample.length);
+      let cursor = 0;
+      for (let i = 0; i < length && cursor < sample.length - 1; i++) {
+        const j = Math.floor(cursor);
+        const value = sample[j] + (sample[j + 1] - sample[j]) * (cursor - j);
+        const envelope = Math.min(
+          1,
+          i / 36,
+          (length - i) / (release * rate),
+          (sample.length - cursor) / (rate * 0.02),
+        );
+        pcm[(start + i) % pcm.length] += level * value * envelope;
+        cursor += 2 ** ((pitchMotion(kind, i, motionLength) * semitones) / 12);
+      }
+      continue;
+    }
     const sample = bank?.get(pitch) ?? synth(pitch, length);
     const count = Math.min(length, sample.length);
     const fade = count < length ? rate * 0.35 : release * rate;

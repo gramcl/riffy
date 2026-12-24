@@ -1,0 +1,22 @@
+.riff .riffExpression {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #ded9ef;
+  flex-wrap: wrap;
+}
+
+.riff .riffExpression label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 100px;
+}
+
+.riff .riffExpression select {
+  min-width: 0;
+  width: 100%;
+}
+
+.riff .attack em {
+  white-space: nowrap;
+  letter-spacing: -0.3px;
+}

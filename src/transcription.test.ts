@@ -2,6 +2,29 @@ import { expect, test } from "vitest";
 import { compileRiff } from "./riff";
 import { detect, positions, quantise, toRiff } from "./transcription";
 
+test("Drop C's open sixth string is below the old pitch floor", () => {
+  const samples = Float32Array.from({ length: 24000 }, (_, i) =>
+    Math.sin((2 * Math.PI * 65.406 * i) / 48000),
+  );
+  const draft = quantise(detect(samples, 48000), 120, "Drop C");
+  expect(toRiff(draft, "Drop C").notes).toMatchObject([{ string: 0, fret: 0 }]);
+});
+
+test("capo fingering uses the sounding pitch but writes relative frets", () => {
+  expect(positions(39, "DADGAD", 2)).toEqual([]);
+  const draft = quantise(
+    [{ pitch: 59, onset: 0, duration: 0.5, confident: true }],
+    120,
+    "DADGAD",
+    2,
+  );
+  expect(draft[0]).toMatchObject({ string: 4, pitch: 59 });
+  draft[0].string = 3;
+  const riff = toRiff(draft, "DADGAD", 2);
+  expect(riff.notes[0].fret).toBe(2);
+  expect(compileRiff(riff, 120).notes[0].pitch + 2).toBe(59);
+});
+
 test.each([44100, 48000])(
   "isolated notes, gaps and repeated pitches at %i Hz",
   (rate) => {

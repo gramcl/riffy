@@ -2,12 +2,16 @@ import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { Copy, Undo2, Redo2, Play, GitCompareArrows } from "lucide-react";
 import type { Practice } from "./audio";
 import { tabString } from "./music";
+import "./riff.css";
 import {
   exampleRiff,
   pushLastAttack,
   repeatBar,
   rest,
   riffSchema,
+  stringNames,
+  tabMark,
+  tunings,
   type Riff,
   type TabNote,
 } from "./riff";
@@ -18,8 +22,17 @@ const at = (riff: Riff, string: number, step: number) =>
   riff.notes.find(
     (n) => n.string === string && n.step <= step && n.step + n.length > step,
   );
+function expression({ gesture, pick }: TabNote) {
+  let description = pick ? `, ${pick} pick` : "";
+  if (!gesture) return description;
+  description += `, ${gesture.kind}`;
+  if ("target" in gesture) return `${description} to fret ${gesture.target}`;
+  if (gesture.kind === "bend")
+    return `${description} ${gesture.semitones === 1 ? "half" : "whole"} step`;
+  return description;
+}
 function label(note: TabNote) {
-  return `string ${tabString(note.string)}, fret ${note.fret}, ${note.length}/8${note.accent ? ", accent" : ""}${note.palm ? ", palm mute" : ""}`;
+  return `string ${tabString(note.string)}, fret ${note.fret}, ${note.length}/8${note.accent ? ", accent" : ""}${note.palm ? ", palm mute" : ""}${expression(note)}`;
 }
 
 export function RiffPanel({
@@ -70,14 +83,7 @@ export function RiffPanel({
   const [message, warn] = useState("");
   const fret = useRef<HTMLInputElement>(null);
   const shown = alternative && !original ? alternative : riff;
-  const strings = [
-    riff.tuning === "Drop D" ? "D" : "E",
-    "A",
-    "D",
-    "G",
-    "B",
-    "e",
-  ];
+  const strings = stringNames(shown.tuning);
   const active = at(riff, cell.string, cell.step);
   const selected = active?.step === cell.step ? active : undefined;
   const pushed = pushLastAttack(riff);
@@ -85,8 +91,13 @@ export function RiffPanel({
   const second = riff.notes.some((n) => n.step >= 8);
   const size = selected?.length ?? Math.min(length, 8 - (cell.step % 8));
   function change(next: Riff) {
-    if (!riffSchema.safeParse(next).success) {
-      warn("That note overlaps another on this string. Shorten it first.");
+    const result = riffSchema.safeParse(next);
+    if (!result.success) {
+      warn(
+        result.error.issues[0].path.length > 1
+          ? "Change the target or clear the technique before moving to that fret."
+          : "That note overlaps another on this string. Shorten it first.",
+      );
       return;
     }
     warn("");
@@ -136,14 +147,15 @@ export function RiffPanel({
               if (
                 !riff.notes.length ||
                 window.confirm(
-                  `Retune to ${tuning}? Frets stay in place, but every note on string 6 will change pitch.`,
+                  `Retune to ${tuning}? Frets stay in place, but notes on retuned strings will change pitch.`,
                 )
               )
                 change({ ...riff, tuning });
             }}
           >
-            <option>Standard</option>
-            <option>Drop D</option>
+            {Object.keys(tunings).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
           </select>
         </label>
         {practice && configure && (
@@ -247,7 +259,7 @@ export function RiffPanel({
                           data-changed={!!changed}
                           aria-pressed={focus}
                           aria-current={playing === step}
-                          aria-label={`Bar ${bar + firstBar}, ${count(step)}, string ${tabString(string)}: ${start ? `fret ${note.fret}` : note ? "held" : "empty"}${changed ? ", changed" : ""}`}
+                          aria-label={`Bar ${bar + firstBar}, ${count(step)}, string ${tabString(string)}: ${start ? `fret ${note.fret}${expression(note)}` : note ? "held" : "empty"}${changed ? ", changed" : ""}`}
                           aria-disabled={!!alternative}
                           onClick={() => {
                             if (alternative) return;
@@ -289,7 +301,12 @@ export function RiffPanel({
                             <span className="attack">
                               {note.fret}
                               {note.accent && <sup>›</sup>}
-                              {note.palm && <em>PM</em>}
+                              {(note.palm || tabMark(note)) && (
+                                <em>
+                                  {tabMark(note)}
+                                  {note.palm && "PM"}
+                                </em>
+                              )}
                             </span>
                           ) : note ? (
                             <span className="held" />
@@ -447,6 +464,7 @@ export function RiffPanel({
             Rest column
           </button>
         </div>
+        {selected && <ExpressionEditor note={selected} write={write} />}
       </div>
     );
   }
@@ -537,4 +555,124 @@ export function RiffPanel({
       </details>
     );
   }
+}
+
+function ExpressionEditor({
+  note,
+  write,
+}: {
+  note: TabNote;
+  write: (note: TabNote) => void;
+}) {
+  const { fret, gesture } = note;
+  function setGesture(kind: NonNullable<TabNote["gesture"]>["kind"] | "") {
+    if (!kind) write({ ...note, gesture: undefined });
+    else if (kind === "vibrato") write({ ...note, gesture: { kind } });
+    else if (kind === "bend")
+      write({ ...note, gesture: { kind, semitones: 2 } });
+    else {
+      const target =
+        kind === "pull-off"
+          ? Math.max(0, fret - 2)
+          : fret === 24
+            ? 22
+            : Math.min(24, fret + 2);
+      write({ ...note, gesture: { kind, target } });
+    }
+  }
+  return (
+    <div className="row riffExpression">
+      <label>
+        Picking
+        <select
+          value={note.pick ?? ""}
+          onChange={(e) =>
+            write({
+              ...note,
+              pick: (e.target.value || undefined) as TabNote["pick"],
+            })
+          }
+        >
+          <option value="soft">Soft</option>
+          <option value="">Normal</option>
+          <option value="hard">Hard</option>
+        </select>
+      </label>
+      <label>
+        Technique
+        <select
+          value={gesture?.kind ?? ""}
+          onChange={(e) =>
+            setGesture(e.target.value as Parameters<typeof setGesture>[0])
+          }
+        >
+          <option value="">None</option>
+          <option value="hammer-on" disabled={fret === 24}>
+            Hammer-on
+          </option>
+          <option value="pull-off" disabled={!fret}>
+            Pull-off
+          </option>
+          <option value="slide" disabled={!fret}>
+            Slide
+          </option>
+          <option value="bend" disabled={!fret}>
+            Bend
+          </option>
+          <option value="vibrato" disabled={!fret}>
+            Vibrato
+          </option>
+        </select>
+      </label>
+      {gesture && "target" in gesture && (
+        <label>
+          Target fret
+          <select
+            value={gesture.target}
+            onChange={(e) =>
+              write({
+                ...note,
+                gesture: { ...gesture, target: +e.target.value },
+              })
+            }
+          >
+            {Array.from({ length: 25 }, (_, i) => i)
+              .filter((i) =>
+                gesture.kind === "hammer-on"
+                  ? i > fret
+                  : gesture.kind === "pull-off"
+                    ? i < fret
+                    : i > 0 && i !== fret,
+              )
+              .map((i) => (
+                <option key={i}>{i}</option>
+              ))}
+          </select>
+        </label>
+      )}
+      {gesture?.kind === "bend" && (
+        <label>
+          Bend by
+          <select
+            value={gesture.semitones}
+            onChange={(e) =>
+              write({
+                ...note,
+                gesture: {
+                  ...gesture,
+                  semitones: e.target.value === "1" ? 1 : 2,
+                },
+              })
+            }
+          >
+            <option value="1">Half step</option>
+            <option value="2">Whole step</option>
+          </select>
+        </label>
+      )}
+      {!fret && (
+        <small>Fret a note for pull-offs, slides, bends or vibrato.</small>
+      )}
+    </div>
+  );
 }

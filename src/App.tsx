@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   FileUp,
+  FolderOpen,
   GitCompareArrows,
   Guitar,
   Library,
@@ -30,6 +31,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { ChordEntry } from "./ChordEntry";
+import { ProjectPanel, downloadFile, type Workspace } from "./ProjectPanel";
+import { withCapo } from "./capo";
+import { renderMix } from "./exports";
 import { Transport, type Mix } from "./audio";
 import { bandOutput } from "./band";
 import { BandPanel, initialMix } from "./BandPanel";
@@ -150,15 +154,12 @@ function Strings() {
 }
 
 function download(p: Project) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
+  downloadFile(
+    p.title + ".json",
     new Blob([JSON.stringify(backup(p), null, 2)], {
       type: "application/json",
     }),
   );
-  a.download = p.title + ".json";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 type Store<T> = { initial?: T; save: (value: T) => Promise<unknown> };
@@ -190,20 +191,39 @@ function useLocal<T>(store: Store<T> | undefined, fallback: T) {
 }
 const noIdeas: Idea[] = [];
 
-export function App({
+type AppProps = {
+  initial: Project;
+  workspace?: Workspace;
+  local?: LocalData;
+  save?: (p: Project) => Promise<unknown>;
+};
+
+export function App(props: AppProps) {
+  const library = useLocal(props.local?.library, noIdeas);
+  const profile = useLocal(props.local?.player, defaultPlayer);
+  return (
+    <Workbench
+      key={props.workspace?.session.key}
+      {...props}
+      library={library}
+      profile={profile}
+    />
+  );
+}
+
+function Workbench({
   initial,
   save,
   local = {},
-}: {
-  initial: Project;
-  local?: LocalData;
-  save?: (p: Project) => Promise<unknown>;
+  workspace,
+  library,
+  profile,
+}: AppProps & {
+  library: ReturnType<typeof useLocal<Idea[]>>;
+  profile: ReturnType<typeof useLocal<Player>>;
 }) {
-  const [ideas, setIdeas, libraryError] = useLocal(local.library, noIdeas);
-  const [player, setPlayer, playerError] = useLocal(
-    local.player,
-    defaultPlayer,
-  );
+  const [ideas, setIdeas, libraryError] = library;
+  const [player, setPlayer, playerError] = profile;
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, openPanel] = useState<string>();
   const takes = useTakes(local.takes);
@@ -220,12 +240,20 @@ export function App({
   const [playingIdea, listenTo] = useState<string>();
   const [added, selectAdded] = useState("");
   const [p, set] = useState(initial),
-    [past, history] = useState<Project[]>([]),
-    [future, redoStack] = useState<Project[]>([]);
+    [past, history] = useState<Project[]>(
+      workspace?.session.history?.past ?? [],
+    ),
+    [future, redoStack] = useState<Project[]>(
+      workspace?.session.history?.future ?? [],
+    );
+  useEffect(() => {
+    if (workspace)
+      workspace.manager.histories.set(workspace.session.key, { past, future });
+  }, [workspace, past, future]);
   const [status, report] = useState(
     !save
       ? "Unsaved"
-      : initial.bars.length || initial.riff || initial.song
+      : workspace || initial.bars.length || initial.riff || initial.song
         ? "Saved locally"
         : "Local only",
   );
@@ -442,7 +470,7 @@ export function App({
     audio.setMix(mix);
     audio
       .play(
-        sequence,
+        withCapo(sequence, p.capo),
         shouldLoop,
         volume,
         (tick, beat) => {
@@ -457,7 +485,7 @@ export function App({
         guitarOutput(settings, setFallback),
         offset < 0 ? undefined : practice,
         arrangement && pattern
-          ? bandOutput(arrangement, pattern, p.bpm)
+          ? bandOutput(arrangement, pattern, p.bpm, p.capo)
           : undefined,
       )
       .catch(() => {
@@ -582,9 +610,22 @@ export function App({
             {status}
           </small>
           <div className="row files">
-            <button aria-label="Import" onClick={() => upload.current?.click()}>
+            <button
+              className="projectButton"
+              aria-label="Projects"
+              title="Projects, backups and export"
+              onClick={() => openTools("Projects")}
+            >
+              <FolderOpen />
+              <span>Projects</span>
+            </button>
+            <button
+              aria-label="Import"
+              title="Import JSON into this project"
+              onClick={() => upload.current?.click()}
+            >
               <FileUp />
-              <span>Import</span>
+              <span>Import JSON</span>
             </button>
             <button
               aria-label="Export"
@@ -592,7 +633,7 @@ export function App({
               onClick={() => download(p)}
             >
               <Download />
-              <span>Export</span>
+              <span>Export JSON</span>
             </button>
           </div>
           <input
@@ -792,6 +833,8 @@ export function App({
                   ["tone", "Tone", "Warm", "Bright"],
                   ["room", "Room", "Dry", "Spacious"],
                   ["strum", "Strum", "Tight", "Loose"],
+                  ["drive", "Drive", "Clean", "Gritty"],
+                  ["delay", "Delay", "Off", "Echo"],
                 ] as const
               )
                 .filter(([key]) => !tab || key !== "strum")
@@ -799,16 +842,16 @@ export function App({
                   <label key={key}>
                     <b>{label}</b>
                     <output>
-                      {sound[key]}
+                      {sound[key] ?? 0}
                       {key === "strum" ? " ms" : "%"}
                     </output>
                     <input
                       aria-label={label}
-                      aria-valuetext={`${sound[key]}${key === "strum" ? " milliseconds" : " percent"}, ${low} to ${high}`}
+                      aria-valuetext={`${sound[key] ?? 0}${key === "strum" ? " milliseconds" : " percent"}, ${low} to ${high}`}
                       type="range"
                       min="0"
                       max="100"
-                      value={sound[key]}
+                      value={sound[key] ?? 0}
                       onChange={(e) =>
                         updateSound({ ...sound, [key]: +e.target.value }, true)
                       }
@@ -817,6 +860,22 @@ export function App({
                     <small>{high}</small>
                   </label>
                 ))}
+              <label className="capo">
+                Capo
+                <select
+                  aria-label="Capo"
+                  value={p.capo ?? 0}
+                  onChange={(e) =>
+                    change({ ...p, capo: Number(e.target.value) || undefined })
+                  }
+                >
+                  {Array.from({ length: 13 }, (_, i) => (
+                    <option key={i} value={i}>
+                      {i || "Off"}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 aria-label="Reset sound"
                 title="Reset sound"
@@ -825,6 +884,13 @@ export function App({
                 <RotateCcw />
               </button>
             </div>
+            {!!p.capo && (
+              <small>
+                Capo {p.capo} · Shapes, keys and tab are relative to the capo.
+                Playback sounds {p.capo}{" "}
+                {p.capo === 1 ? "semitone" : "semitones"} higher.
+              </small>
+            )}
             {fallback && current >= 0 && (
               <small role="status">
                 Guitar samples unavailable. Using the synth. Press Play to
@@ -926,9 +992,42 @@ export function App({
               <X />
             </button>
           </div>
+          {panel === "Projects" && (
+            <ProjectPanel
+              workspace={workspace}
+              project={p}
+              takes={takes.items}
+              blocked={
+                !workspace ||
+                status === "Unsaved" ||
+                status === "Saving…" ||
+                !!takes.pending ||
+                !!takes.unsaved.length
+              }
+              rename={(title) => change({ ...p, title })}
+              copyTake={takes.save}
+              sound={sound}
+              mix={mix}
+              mode={mode}
+              lock={lock}
+            />
+          )}
           {panel === "Takes" && (
             <TakesPanel
               project={p}
+              backing={
+                p.song
+                  ? (ctx) =>
+                      renderMix(
+                        ctx,
+                        withCapo(compileSong(p, sound.strum), p.capo),
+                        sound,
+                        mix,
+                        p.song,
+                        p.capo,
+                      )
+                  : undefined
+              }
               takes={takes}
               initial={takeId}
               lock={lock}

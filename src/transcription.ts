@@ -1,4 +1,4 @@
-import { emptyRiff, tuning, type Riff } from "./riff.ts";
+import { emptyRiff, tunings, type Riff } from "./riff.ts";
 
 export type Detection = {
   pitch: number;
@@ -9,7 +9,7 @@ export type Detection = {
 
 // YIN: prefer the first periodic match over equally good multiples of the period.
 function estimate(samples: Float32Array, rate: number) {
-  const limit = Math.ceil(rate / 66);
+  const limit = Math.ceil(rate / 63); // include low C2 (65.4 Hz) in Drop C
   const size = Math.min(samples.length - limit, Math.round(rate * 0.045));
   if (size < rate * 0.025) return;
   const difference = new Float64Array(limit + 1);
@@ -140,11 +140,11 @@ export function detect(input: Float32Array, sampleRate: number): Detection[] {
   return notes;
 }
 
-export function positions(pitch: number, name: Riff["tuning"]) {
-  return tuning
+export function positions(pitch: number, name: Riff["tuning"], capo = 0) {
+  return tunings[name]
     .map((open, string) => ({
       string,
-      fret: pitch - (string === 0 && name === "Drop D" ? 38 : open),
+      fret: pitch - open - capo,
     }))
     .filter(({ fret }) => fret >= 0 && fret <= 24)
     .sort((a, b) => a.fret - b.fret);
@@ -162,12 +162,13 @@ export function quantise(
   notes: Detection[],
   bpm: number,
   name: Riff["tuning"],
+  capo = 0,
 ) {
   const draft: DraftNote[] = [];
   const eighth = 30 / bpm;
   for (const note of notes) {
     const step = Math.round(note.onset / eighth);
-    const position = positions(note.pitch, name)[0];
+    const position = positions(note.pitch, name, capo)[0];
     if (!position || step >= 16 || draft.at(-1)?.step === step) continue;
     draft.push({
       pitch: note.pitch,
@@ -183,13 +184,17 @@ export function quantise(
   return draft;
 }
 
-export function toRiff(draft: DraftNote[], name: Riff["tuning"]): Riff {
+export function toRiff(
+  draft: DraftNote[],
+  name: Riff["tuning"],
+  capo = 0,
+): Riff {
   const ordered = [...draft].sort((a, b) => a.step - b.step);
   return {
     ...emptyRiff,
     tuning: name,
     notes: ordered.map(({ step, string, pitch, length }, i) => ({
-      ...positions(pitch, name).find((p) => p.string === string)!,
+      ...positions(pitch, name, capo).find((p) => p.string === string)!,
       step,
       length: Math.min(
         length,

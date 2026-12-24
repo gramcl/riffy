@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { AudioLines, Play, Square } from "lucide-react";
 import { tabString, type Project } from "./music";
-import type { Riff } from "./riff";
+import { tunings, type Riff } from "./riff";
 import { SongCopy, type CopyToSong } from "./SongPanel";
 import {
   detect,
@@ -20,6 +20,7 @@ const beat = (i: number) =>
 
 export function Transcription({
   project,
+  capo = 0,
   buffer,
   start,
   end,
@@ -30,6 +31,7 @@ export function Transcription({
   copy,
 }: {
   project: Project;
+  capo?: number;
   buffer: AudioBuffer;
   start: number;
   end: number;
@@ -52,7 +54,7 @@ export function Transcription({
       .getChannelData(0)
       .subarray(Math.round(start * rate), Math.round(end * rate));
     const found = detect(audio, rate);
-    const notes = quantise(found, project.bpm, tuning);
+    const notes = quantise(found, project.bpm, tuning, capo);
     report(
       !notes.length
         ? "No clear guitar notes found. Try a cleaner take or add notes below."
@@ -82,8 +84,9 @@ export function Transcription({
       </div>
     );
   const current = draft.find((n) => n.step === step);
-  const riff = toRiff(draft, tuning);
-  const lowest = tuning === "Drop D" ? 38 : 40;
+  const riff = toRiff(draft, tuning, capo);
+  const lowest = tunings[tuning][0] + capo;
+  const highest = tunings[tuning][5] + capo + 24;
   const edit = (next?: DraftNote) => {
     stop();
     const rest = draft.filter((n) => n.step !== step);
@@ -99,7 +102,8 @@ export function Transcription({
       <div className="row">
         <h3>Tab draft</h3>
         <small>
-          {tuning} · {project.bpm} BPM
+          {tuning}
+          {capo ? ` · Capo ${capo}` : ""} · {project.bpm} BPM
         </small>
       </div>
       <div className="row takeButtons">
@@ -154,7 +158,7 @@ export function Transcription({
                   ? {
                       pitch,
                       step,
-                      string: positions(pitch, tuning)[0].string,
+                      string: positions(pitch, tuning, capo)[0].string,
                       length: current?.length ?? 1,
                       confidence: "Edited",
                     }
@@ -163,7 +167,7 @@ export function Transcription({
             }}
           >
             <option value="">Rest</option>
-            {Array.from({ length: 89 - lowest }, (_, i) => (
+            {Array.from({ length: highest - lowest + 1 }, (_, i) => (
               <option key={i} value={i + lowest}>
                 {label(i + lowest)}
               </option>
@@ -178,7 +182,7 @@ export function Transcription({
                 value={current.string}
                 onChange={(e) => edit({ ...current, string: +e.target.value })}
               >
-                {positions(current.pitch, tuning).map((p) => (
+                {positions(current.pitch, tuning, capo).map((p) => (
                   <option key={p.string} value={p.string}>
                     String {tabString(p.string)} · fret {p.fret}
                   </option>
