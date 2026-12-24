@@ -35,6 +35,61 @@ test.beforeEach(async ({ page }) => {
   expect(await page.evaluate('"mic" in window')).toBe(false);
 });
 
+test("compare a local transcription, edit a fingering and undo without changing the take", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      const output = context.createMediaStreamDestination();
+      for (const [i, hz] of [220, 440].entries()) {
+        const osc = context.createOscillator();
+        osc.frequency.value = hz;
+        osc.connect(output);
+        osc.start(0.06 + i * 0.625);
+        osc.stop(0.4 + i * 0.625);
+      }
+      return output.stream;
+    };
+  });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Record");
+  await expect(page.getByText("Recording · 0:02")).toBeVisible();
+  await click("Stop recording");
+  const bytes = await original(page);
+  await page.context().setOffline(true);
+  await click("Transcribe to tab");
+  const cells = page.locator(".draftGrid button");
+  await expect(cells.nth(0)).toContainText("A3");
+  await expect(cells.nth(2)).toContainText("A4");
+  await click("Original");
+  await click("Tab preview");
+  await expect(
+    page.getByRole("button", { name: "Tab preview" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await click("Discard draft");
+  await click("Transcribe to tab");
+  await cells.first().click();
+  await page.getByLabel("Fingering").selectOption("2");
+  await page.getByLabel("Move to").selectOption("1");
+  await cells.nth(2).click();
+  await page.getByRole("combobox", { name: "Pitch" }).selectOption("60");
+  await click("Apply to riff");
+  await expect(page.locator('[data-cell="2-1"]')).toHaveText("7");
+  await expect(page.locator('[data-cell="4-2"]')).toHaveText("1");
+  await click("Takes");
+  await click("Transcribe to tab");
+  await click("Replace riff");
+  await click("Undo");
+  await expect(page.locator('[data-cell="2-1"]')).toHaveText("7");
+  await click("Undo");
+  await expect(page.getByText("Try E5 · G5 · A5 · G5")).toBeVisible();
+  await click("Takes");
+  expect((await original(page)).equals(bytes)).toBe(true);
+});
+
 test("capture locally, loop a selection and reopen the unchanged original from Song", async ({
   page,
 }) => {

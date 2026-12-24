@@ -809,6 +809,11 @@ export function App({
               takes={takes}
               initial={takeId}
               lock={lock}
+              apply={(riff) => {
+                change({ ...p, riff });
+                show("Riff tab");
+                dialog.current?.close();
+              }}
             />
           )}
           {panel === "Clip library" && (

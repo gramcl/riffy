@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Mic, Play, Repeat2, Square, Trash2 } from "lucide-react";
 import { capture, downloadTake, type Take, type TakeStore } from "./takes";
 import type { Project } from "./music";
+import { compileRiff, type Riff } from "./riff";
+import { schedule } from "./timing";
+import { defaults, guitarOutput } from "./guitar";
+import { Transcription } from "./Transcription";
 
 export function useTakes(store?: TakeStore) {
   const [items, set] = useState(store?.initial ?? []);
@@ -47,11 +51,21 @@ export function useTakes(store?: TakeStore) {
   return { items, save, remove, pending, error, unsaved, available: !!store };
 }
 
-function Player({ take, save }: { take: Take; save: (take: Take) => void }) {
+function Player({
+  take,
+  save,
+  project,
+  apply,
+}: {
+  take: Take;
+  save: (take: Take) => void;
+  project: Project;
+  apply: (riff: Riff) => void;
+}) {
   const [buffer, load] = useState<AudioBuffer>();
   const [error, warn] = useState("");
   const [loop, repeat] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState<"original" | "draft">();
   const source = useRef<AudioBufferSourceNode | null>(null);
   const ctx = useRef<AudioContext | null>(null);
   const [trim, edit] = useState({ start: take.start, end: take.end });
@@ -75,20 +89,54 @@ function Player({ take, save }: { take: Take; save: (take: Take) => void }) {
       );
     return () => {
       active = false;
-      source.current?.stop();
+      if (source.current?.buffer) source.current.stop();
+      source.current = null;
       void context.close();
     };
   }, [take.audio]);
   function stop() {
-    source.current?.stop();
+    if (source.current?.buffer) source.current.stop();
     source.current = null;
-    setPlaying(false);
+    setPlaying(undefined);
   }
   if (!buffer) return <p>{error || "Opening audio…"}</p>;
   const duration = buffer.duration,
     start = trim.start,
     end = trim.end ?? duration;
   const samples = buffer.getChannelData(0);
+  const previewEnd = Math.min(end, start + 480 / project.bpm);
+  async function play(
+    audio: AudioBuffer,
+    from: number,
+    to: number,
+    riff?: Riff,
+  ) {
+    stop();
+    const kind = riff ? "draft" : "original";
+    if (playing === kind) return;
+    const context = ctx.current!;
+    void context.resume();
+    const node = context.createBufferSource();
+    source.current = node;
+    setPlaying(kind);
+    if (riff) {
+      const render = await guitarOutput(defaults, () => {})(
+        schedule(compileRiff(riff, project.bpm)),
+      );
+      if (source.current !== node) return;
+      audio = render(context);
+    }
+    node.buffer = audio;
+    node.loop = loop;
+    node.loopStart = from;
+    node.loopEnd = to;
+    node.connect(context.destination);
+    node.onended = () => {
+      if (source.current === node) setPlaying(undefined);
+    };
+    if (loop) node.start(0, from);
+    else node.start(0, from, to - from);
+  }
   function update(next: typeof trim) {
     stop();
     edit(next);
@@ -159,24 +207,7 @@ function Player({ take, save }: { take: Take; save: (take: Take) => void }) {
       <div className="row takeButtons">
         <button
           className="primary"
-          onClick={() => {
-            if (playing) return stop();
-            const context = ctx.current!;
-            void context.resume();
-            const node = context.createBufferSource();
-            source.current = node;
-            node.buffer = buffer;
-            node.loop = loop;
-            node.loopStart = start;
-            node.loopEnd = end;
-            node.connect(context.destination);
-            node.onended = () => {
-              if (source.current === node) setPlaying(false);
-            };
-            if (loop) node.start(0, start);
-            else node.start(0, start, end - start);
-            setPlaying(true);
-          }}
+          onClick={() => (playing ? stop() : play(buffer, start, end))}
         >
           {playing ? <Square /> : <Play />}
           {playing ? "Stop take" : "Play take"}
@@ -204,6 +235,24 @@ function Player({ take, save }: { take: Take; save: (take: Take) => void }) {
       <small>
         {(end - start).toFixed(2)} s selected · {duration.toFixed(2)} s original
       </small>
+      <Transcription
+        key={`${start}-${end}`}
+        project={project}
+        buffer={buffer}
+        start={start}
+        end={previewEnd}
+        playing={playing}
+        stop={stop}
+        play={(riff) =>
+          play(
+            buffer,
+            riff ? 0 : start,
+            riff ? 480 / project.bpm : previewEnd,
+            riff,
+          )
+        }
+        apply={apply}
+      />
     </>
   );
 }
@@ -213,11 +262,13 @@ export function TakesPanel({
   takes,
   initial,
   lock,
+  apply,
 }: {
   project: Project;
   takes: ReturnType<typeof useTakes>;
   initial?: string;
   lock: (busy: boolean) => void;
+  apply: (riff: Riff) => void;
 }) {
   const [id, select] = useState(initial);
   const [count, countIn] = useState(false);
@@ -342,7 +393,13 @@ export function TakesPanel({
               <button onClick={() => takes.save(take)}>Retry save</button>
             </p>
           )}
-          <Player key={take.id} take={take} save={takes.save} />
+          <Player
+            key={take.id}
+            take={take}
+            save={takes.save}
+            project={project}
+            apply={apply}
+          />
           <label>
             Attach to section
             <select

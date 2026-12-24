@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 8, all editing, recording, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 9, editing, recording, transcription, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 ## Try two loops
 
@@ -82,6 +82,33 @@ Move **Start** and **End** to isolate a phrase. Turn on **Repeat** and press **P
 
 **Download original** saves the full, untrimmed audio. Project JSON excludes recordings, trim points and links. These stay in this browser, so download anything you want to keep before clearing site data. If storage fills up, download the unsaved take before reloading or free space and retry.
 
+## Phase 9: turn a take into a tab draft
+
+Set the project tempo and choose Standard or Drop D in **Riff tab**. Play one note at a time and damp unused strings. You can pick a ringing note again without leaving a gap. In **Takes**, trim the start to beat one and choose **Transcribe to tab**. Riffy analyses up to two bars from that point on your device. It does not detect tempo, chords or separate instruments in a mix.
+
+Compare **Original** with **Tab preview**. Each row is one bar of eighth notes. A question mark flags uncertain pitch or timing. Tap a beat to change pitch, move it, adjust length or choose another string and fret. Choose **Rest** to remove an attack. Tap an empty beat and pick a pitch to add one. The suggested fingering favours low frets; audio alone cannot tell which string you used.
+
+Only **Apply to riff** or **Replace riff** changes the project. **Undo** restores the previous riff. Closing Takes, changing the selection or switching recordings discards the draft. The original audio and existing song sections stay intact.
+
+### Microphone benchmark: 77 of 80 notes matched
+
+The detector checks for a fresh pick by comparing loudness and high-frequency energy with the preceding 30 ms. It estimates background level from the take, votes across pitch estimates and listens for sustained changes without a fresh attack. A brief harmonic is less likely to set the pitch for a whole note.
+
+The pilot used [GuitarSet 1.1.0](https://doi.org/10.5281/zenodo.3371780) by Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Development passages came from players 00 and 02. The test used ten different microphone recordings from players 03–05. Each excerpt fits two bars and has eight labelled attacks at least 180 ms apart, notes at least 110 ms long and no more than 25 ms overlap. We matched exact rounded MIDI pitch and onset within 100 ms, one-to-one, before quantisation.
+
+| Detector | Matches | Extra predictions | Precision | Recall | Median absolute onset error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial | 56/80 | 6 | 90.3% | 70.0% | 9.8 ms |
+| Revised | 77/80 | 4 | 95.1% | 96.3% | 11.8 ms |
+
+One octave error and two closely spaced notes accounted for the three misses. These results do not measure fingering, duration, grid placement or phone microphone quality. To reproduce with FFmpeg, extract `annotation.zip` and `audio_mono-mic.zip` into the same directory and run `node tests/transcription.bench.ts /path/to/extracted-files`. No recordings ship with the app.
+
+Without a directory, `node tests/transcription.bench.ts` checks ten arrangements of the bundled steel-string and clean electric samples after an Opus round trip. All 80 predictions matched all 80 labels (5.7 ms median absolute onset error).
+
+In one scripted Chromium touch comparison on arrangements 1, 2 and 6, each target used eight quarter notes. Reviewing the pitches and adjusting six lengths per riff took 0.52, 0.55 and 0.53 seconds. From **Transcribe** through **Apply**, the runs took 0.79, 0.81 and 0.80 seconds versus 1.10, 1.11 and 1.13 seconds tapping cells and frets manually. These timings measure browser automation, excluding recording and listening. They cannot establish a speed advantage for a player.
+
+Time a player entering three riffs both ways, including listening and corrections, before deciding whether assistance saves time.
+
 ## Run and verify
 
 Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
@@ -142,6 +169,9 @@ In a second terminal:
 | 8 | Chromium simulated microphone: 20-second take, trimmed loop, section link, reload, identical original download, mic release, no HTTP requests and independent deletion | passed |
 | 8 | Simulated permission denial, storage exhaustion and interrupted capture preserve earlier recording and song | passed |
 | 8 | Record a guitar with a physical phone microphone | untested |
+| 9 | Offline draft, playback comparison, alternate string, pitch and timing edits, discard, replace, undo and unchanged original | passed |
+| 9 | Held-out GuitarSet microphone excerpts, 85% precision and recall targets | passed |
+| 9 | Player correction time | untested |
 
 ## Implementation notes
 
