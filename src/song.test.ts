@@ -10,6 +10,47 @@ import {
   timeline,
 } from "./song";
 import { schedule } from "./timing";
+import { backbeat, compileBand } from "./band";
+
+test("the band follows edited roots, placement rests and repeats without changing guitar notes", () => {
+  const verse = section("Verse", {
+    kind: "chords",
+    id: "a",
+    bars: [bar("F#m"), bar("Bb7")],
+  });
+  verse.placements[0].startTick = 1920;
+  verse.lengthTicks = 5760;
+  const project = {
+    ...fresh(),
+    song: { sections: [verse], order: [occurrence(verse), occurrence(verse)] },
+  };
+  const original = compileSong(project, 70);
+  const saved = restore(
+    backup({ ...project, song: { ...project.song, band: backbeat } }),
+  );
+  expect(compileSong(saved, 70)).toEqual(original);
+  const song = saved.song!;
+  const { bass, hits } = compileBand(song, song.band!, 96);
+  expect(bass.map((n) => [n.tick, n.pitch])).toEqual([
+    [1920, 30],
+    [2880, 30],
+    [3840, 34],
+    [4800, 34],
+    [7680, 30],
+    [8640, 30],
+    [9600, 34],
+    [10560, 34],
+  ]);
+  expect(hits.filter((h) => h.lane === "snare").map((h) => h.tick)).toEqual([
+    2400, 3360, 4320, 5280, 8160, 9120, 10080, 11040,
+  ]);
+  delete song.band;
+  expect(compileSong(saved, 70)).toEqual(original);
+  const clip = song.sections[0].clips[0];
+  if (clip.kind !== "chords") throw Error();
+  clip.bars[1] = bar("Cmaj7");
+  expect(compileBand(song, backbeat, 120).bass[6].pitch).toBe(36);
+});
 
 test("each bar of the 40-bar song has one complete attack, including all five boundaries", () => {
   const p = { ...fresh(), song: exampleSong() };

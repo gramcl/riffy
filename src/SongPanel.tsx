@@ -151,6 +151,7 @@ function Sheet({
 
 export function SongPanel({
   project,
+  band,
   initialSelection,
   hear,
   playSection,
@@ -163,6 +164,7 @@ export function SongPanel({
   configure,
 }: {
   project: Project;
+  band: React.ReactNode;
   initialSelection: string;
   hear: (symbol: Chord) => void;
   playSection: (s: Section, first: number) => void;
@@ -231,6 +233,7 @@ export function SongPanel({
     const order = song.order.filter((o) => o.id !== active.id);
     save(
       {
+        ...song,
         order,
         sections: song.sections.filter((x) => x !== s || linked.length > 1),
       },
@@ -240,6 +243,7 @@ export function SongPanel({
   function insert(next: Section) {
     save(
       {
+        ...song,
         sections: [...song.sections, next],
         order: [...song.order, occurrence(next)],
       },
@@ -634,6 +638,7 @@ export function SongPanel({
           </div>
         )}
       </section>
+      {band}
       {warning && <p role="alert">{warning}</p>}
       {s && (
         <>

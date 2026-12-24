@@ -1482,6 +1482,132 @@ form button svg {
 .song .row {
   flex-wrap: wrap;
 }
+.band {
+  margin: 16px 0;
+}
+.band > .row:first-child svg {
+  color: var(--accent);
+  width: 24px;
+  height: 24px;
+}
+.band h2 {
+  margin-right: auto;
+}
+.bandBody {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 28px;
+}
+.bandGrid {
+  display: grid;
+  grid-template-columns: 58px repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  align-items: center;
+  text-align: center;
+}
+.bandGrid small:nth-child(even) {
+  font-weight: 800;
+  color: #393253;
+}
+.bandGrid small[aria-current="true"] {
+  background: #ffe3b3;
+  border-radius: 5px;
+}
+.bandLane {
+  display: contents;
+}
+.bandLane b {
+  text-align: left;
+  font-size: 14px;
+}
+.bandLane button {
+  min-width: 0;
+  padding: 0;
+  background: #f5f4f9;
+  border: 0;
+  color: #9792a9;
+}
+.bandLane button[aria-pressed="true"] {
+  background: #ded5ff;
+  color: #5936c4;
+}
+.bandLane:first-of-type button[aria-pressed="true"] {
+  background: #ffdfc6;
+  color: #a54a16;
+}
+.bandLane:last-child button[aria-pressed="true"] {
+  background: #c4efdf;
+  color: #166551;
+}
+.bandLane button[aria-current="true"] {
+  outline: 2px solid #392963;
+  outline-offset: -2px;
+}
+.channel {
+  display: grid;
+  grid-template-columns: 100px auto auto 1.3fr 1fr;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 0;
+}
+.channel + .channel {
+  border-top: 1px solid var(--line);
+}
+.channel label {
+  font-size: 13px;
+  color: #69677a;
+  min-width: 0;
+}
+.channel input {
+  width: 100%;
+  display: block;
+  margin: 3px 0;
+  height: 22px;
+}
+.channel button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.bandActions {
+  margin: 16px 0 8px;
+}
+@media (max-width: 960px) {
+  .bandBody {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+@media (max-width: 560px) {
+  .song .bandGrid button {
+    padding: 0;
+    min-height: 39px;
+    border-radius: 7px;
+  }
+  .bandGrid {
+    grid-template-columns: 45px repeat(8, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .bandLane b {
+    font-size: 12px;
+  }
+  .channel {
+    grid-template-columns: 1fr auto auto;
+    gap: 4px 12px;
+    padding: 8px 0;
+  }
+  .channel label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .channel label:last-child {
+    grid-column: 2/4;
+  }
+  .band h2 {
+    min-width: 70%;
+  }
+}
 .song p {
   margin: 6px 0 12px;
   line-height: 1.5;

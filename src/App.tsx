@@ -26,7 +26,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { ChordEntry } from "./ChordEntry";
-import { Transport } from "./audio";
+import { Transport, type Mix } from "./audio";
+import { bandOutput } from "./band";
+import { BandPanel, initialMix } from "./BandPanel";
 import { GroovePanel } from "./GroovePanel";
 import { RiffPanel } from "./RiffPanel";
 import { SongPanel } from "./SongPanel";
@@ -47,6 +49,8 @@ import {
   frets,
   keys,
   restore,
+  type Band,
+  type Song,
   type Section,
   type Chord,
   type Project,
@@ -225,6 +229,9 @@ export function App({
   const loop = arranging ? loopSong : loopIdea,
     repeat = arranging ? repeatSong : repeatIdea;
   const [sound, setSound] = useState(defaults);
+  const [mix, setMix] = useState<Mix>(initialMix);
+  const [draft, previewBand] = useState<Band>();
+  const pattern = draft ?? p.song?.band;
   const [practice, configure] = useState({ countIn: false, metronome: false });
   const [count, countBeat] = useState<number>();
   const [slot, highlight] = useState(-1);
@@ -327,6 +334,7 @@ export function App({
       settings,
       shouldLoop,
       solo ? selected : 0,
+      arranging ? p.song : undefined,
     );
   }
   function hear(symbol: Chord) {
@@ -351,6 +359,7 @@ export function App({
       settings,
       loop,
       first - 1,
+      song,
     );
   }
   function start(
@@ -358,12 +367,14 @@ export function App({
     settings: Sound,
     shouldLoop: boolean,
     offset: number,
+    arrangement?: Song,
   ) {
     clearTimeout(pending.current);
     warn("");
     countBeat(undefined);
     highlight(-1);
     mark(offset);
+    audio.setMix(mix);
     audio
       .play(
         sequence,
@@ -380,6 +391,9 @@ export function App({
         },
         guitarOutput(settings, setFallback),
         offset < 0 ? undefined : practice,
+        arrangement && pattern
+          ? bandOutput(arrangement, pattern, p.bpm)
+          : undefined,
       )
       .catch(() => {
         stop();
@@ -390,6 +404,8 @@ export function App({
   }
   function change(next: Project, index = selected, edit = true) {
     stop();
+    if (!next.song || next.song.band || next.id !== p.id)
+      previewBand(undefined);
     previewRiff(undefined);
     hearOriginal(false);
     suggest(undefined);
@@ -789,6 +805,7 @@ export function App({
                 change({
                   ...p,
                   song: {
+                    ...p.song,
                     sections: [...(p.song?.sections ?? []), next],
                     order: [...(p.song?.order ?? []), item],
                   },
@@ -814,6 +831,33 @@ export function App({
             key={added}
             initialSelection={added}
             project={p}
+            band={
+              p.song && (
+                <BandPanel
+                  pattern={pattern}
+                  draft={!!draft}
+                  slot={current < 0 ? -1 : slot}
+                  mix={mix}
+                  adjust={(value) => {
+                    setMix(value);
+                    audio.setMix(value);
+                  }}
+                  preview={(value) => {
+                    stop();
+                    previewBand(value);
+                  }}
+                  save={(band) => change({ ...p, song: { ...p.song!, band } })}
+                  play={(withBand) => {
+                    if (withBand) play();
+                    else {
+                      stop();
+                      start(compileSong(p, sound.strum), sound, loop, 0);
+                    }
+                  }}
+                  stop={stop}
+                />
+              )
+            }
             hear={hear}
             playSection={playSection}
             slot={slot}

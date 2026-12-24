@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 6, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 7, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 ## Try two loops
 
@@ -64,6 +64,12 @@ Open **Clip library** from any editor. Choose a chord progression, riff or song 
 
 In **Player profile**, choose the default teaching style and restrict suggestions to open shapes. **Reveal theory** explains how each ending returns to your first chord. Review your lessons and applied endings in the profile, mark concept progress or clear your history without losing preferences or music. The library, profile and history live in this browser, outside project exports and teacher requests. Only the resulting shape list and teaching style affect requests.
 
+## Phase 7: practise with a band
+
+In **Song**, create a section or try the 40-bar example. Choose **Try bass & drums**, then **Play band**. Compare with **Guitar only**. Tap an eighth-note cell to add or remove a bass, kick, snare or hi-hat attack. One rhythm repeats across the song. Bass follows each chord root, or the first note in a riff bar. Empty riff bars and gaps between clips stay silent.
+
+**Keep band** saves the rhythm with the song, including in JSON backups. **Discard** drops the preview. Subsequent rhythm changes and **Remove band** support Undo. Use **Play section** with Loop and Count-in to practise one part. Mute the guide guitar and play along. Mute, solo, volume and pan work during playback and reset on reload.
+
 ## Run and verify
 
 Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
@@ -119,14 +125,16 @@ In a second terminal:
 | 5 | Guitarist performs an original arrangement and explains a recurring idea and contrast | untested |
 | 5.5 | All 108 chord pitch sets and backup shapes, autocomplete, audible preview buffer, inline groove and tab edits, independent copies, section versus song duration | passed |
 | 6 | Five saved ideas, two in E, filtered playback at 80 BPM, independent song edits, open-only requests, no matches, preference removal and separate history deletion | passed |
+| 7 | Chord roots, rests, linked sections, ten drum loops each at 96 and 120 BPM, live mixing, count-in and unchanged guitar notes after removal | passed |
+| 7 | Guitarist plays along with the guide muted | untested |
 
 ## Implementation notes
 
 `src/music.ts` keeps version 1 bars and shapes as the editable guitar part. `backup` and `restore` still check the catalogue and frets. `compile` resolves tuning, strum and damping into timed pitches. Key matching uses the same voicings and `keysForPitches` accepts pitches alone. The teacher still checks guitar fingerings and revisions before offering edits.
 
-`src/timing.ts` converts a `NoteSequence` at 480 ticks per beat into seconds. Its explicit length preserves trailing silence. `src/App.tsx` passes that sequence and `guitarOutput` to `Transport.play` in `src/audio.ts` for both previews and ordinary playback. Web Audio loops one rendered buffer; animation frames only read position. Stop invalidates pending loads and silences the whole buffer.
+`src/timing.ts` converts a `NoteSequence` at 480 ticks per beat into seconds. Its explicit length preserves trailing silence. `src/App.tsx` passes that sequence and `guitarOutput` to `Transport.play` in `src/audio.ts` for both previews and ordinary playback. Web Audio loops equal-length buffers on one clock. Animation frames only read position. Stop invalidates pending loads and silences every track.
 
-The optional `song` in version 1 references sections in performance order. Each section stores clips separately from their placements on one guitar track. `src/song.ts` combines section, placement and note offsets once. Song length includes silence. The editor limits songs to 128 bars and sections to 32 placements to bound whole-buffer rendering. Older backups load without migration. Wait for simultaneous parts before adding routing.
+The optional `song` in version 1 references sections in performance order. Each section stores clips separately from their placements on one guitar track. `src/song.ts` combines section, placement and note offsets once. Song length includes silence. The editor limits songs to 128 bars and sections to 32 placements to bound whole-buffer rendering. Older backups load without migration. `src/band.ts` derives bass and drum parts from the same placements and the optional song rhythm. Each track has its own gain and pan. Practice clicks bypass the track mix.
 
 `src/guitar.ts` renders the strums using [FluidR3 samples](public/guitar-credits.txt) from Frank Wen via MIDI.js Soundfonts, licensed under [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). Vite embeds 20 MP3s per guitar so changing instruments works offline after loading. Samples are indexed by pitch, not separate recordings of every string and fret. Notes decay after roughly three seconds, so slower tempos can leave space before the next chord. If decoding fails, Riffy offers synth playback and retries on Play.
 

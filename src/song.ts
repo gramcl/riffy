@@ -82,6 +82,7 @@ export function independent(old: Section): Section {
 export function detach(song: Song, index: number): Song {
   const copy = independent(timeline(song)[index].section);
   return {
+    ...song,
     sections: [...song.sections, copy],
     order: song.order.map((o, i) => (i === index ? occurrence(copy) : o)),
   };
