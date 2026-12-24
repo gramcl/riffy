@@ -10,6 +10,7 @@ import {
   GitCompareArrows,
   Guitar,
   Library,
+  Mic,
   UserRound,
   RotateCcw,
   Minus,
@@ -34,6 +35,8 @@ import { RiffPanel } from "./RiffPanel";
 import { SongPanel } from "./SongPanel";
 import { compileSong, occurrence, section, snapshot } from "./song";
 import { ClipLibrary, Profile } from "./PersonalPanel";
+import { TakesPanel, useTakes } from "./TakesPanel";
+import type { TakeStore } from "./takes";
 import { defaultPlayer, type Idea, type Player } from "./personal";
 import { compileRiff, emptyRiff, type Riff } from "./riff";
 import type { Pattern } from "./groove";
@@ -156,7 +159,11 @@ function download(p: Project) {
 }
 
 type Store<T> = { initial?: T; save: (value: T) => Promise<unknown> };
-export type LocalData = { library?: Store<Idea[]>; player?: Store<Player> };
+export type LocalData = {
+  library?: Store<Idea[]>;
+  player?: Store<Player>;
+  takes?: TakeStore;
+};
 
 function useLocal<T>(store: Store<T> | undefined, fallback: T) {
   const [value, set] = useState(store?.initial ?? fallback);
@@ -196,6 +203,17 @@ export function App({
   );
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, openPanel] = useState<string>();
+  const takes = useTakes(local.takes);
+  const [recording, lock] = useState(false);
+  const [takeId, selectTake] = useState<string>();
+  function openTools(label: string, id?: string) {
+    stop();
+    propose(undefined);
+    warn("");
+    selectTake(id);
+    openPanel(label);
+    dialog.current?.showModal();
+  }
   const [playingIdea, listenTo] = useState<string>();
   const [added, selectAdded] = useState("");
   const [p, set] = useState(initial),
@@ -521,7 +539,11 @@ export function App({
               <FileUp />
               <span>Import</span>
             </button>
-            <button aria-label="Export" onClick={() => download(p)}>
+            <button
+              aria-label="Export"
+              title="Export project JSON without recordings"
+              onClick={() => download(p)}
+            >
               <Download />
               <span>Export</span>
             </button>
@@ -732,23 +754,26 @@ export function App({
             ))}
           </div>
           <div className="row personalTools">
-            {["Clip library", "Player profile"].map((label) => (
-              <button
-                key={label}
-                onClick={() => {
-                  stop();
-                  propose(undefined);
-                  warn("");
-                  openPanel(label);
-                  dialog.current?.showModal();
-                }}
-              >
-                {label === "Clip library" ? <Library /> : <UserRound />}
+            {["Takes", "Clip library", "Player profile"].map((label) => (
+              <button key={label} onClick={() => openTools(label)}>
+                {label === "Takes" ? (
+                  <Mic />
+                ) : label === "Clip library" ? (
+                  <Library />
+                ) : (
+                  <UserRound />
+                )}
                 {label}
               </button>
             ))}
           </div>
         </div>
+        {!!takes.unsaved.length && (
+          <p role="alert">
+            Unsaved recordings or edits. Open Takes to retry or download before
+            reloading.
+          </p>
+        )}
         {(libraryError || playerError) && (
           <p role="alert">
             {libraryError && "Clip library: changes won’t be saved. "}
@@ -760,6 +785,9 @@ export function App({
           className="personal"
           ref={dialog}
           aria-label={panel}
+          onCancel={(e) => {
+            if (recording) e.preventDefault();
+          }}
           onClose={() => {
             stop();
             openPanel(undefined);
@@ -767,10 +795,22 @@ export function App({
         >
           <div className="row panelTitle">
             <h2>{panel}</h2>
-            <button aria-label="Close" onClick={() => dialog.current?.close()}>
+            <button
+              disabled={recording}
+              aria-label="Close"
+              onClick={() => dialog.current?.close()}
+            >
               <X />
             </button>
           </div>
+          {panel === "Takes" && (
+            <TakesPanel
+              project={p}
+              takes={takes}
+              initial={takeId}
+              lock={lock}
+            />
+          )}
           {panel === "Clip library" && (
             <ClipLibrary
               project={p}
@@ -820,7 +860,9 @@ export function App({
             <Profile player={player} update={setPlayer} />
           )}
           {error && <p role="alert">{error}</p>}
-          {(panel === "Clip library" ? libraryError : playerError) && (
+          {(panel === "Clip library"
+            ? libraryError
+            : panel === "Player profile" && playerError) && (
             <p role="alert">
               Storage unavailable. Changes only last until you reload.
             </p>
@@ -831,6 +873,16 @@ export function App({
             key={added}
             initialSelection={added}
             project={p}
+            recordings={(section) =>
+              takes.items
+                .filter((t) => t.sectionId === section.id)
+                .map((t) => (
+                  <button key={t.id} onClick={() => openTools("Takes", t.id)}>
+                    <Mic />
+                    {t.name}
+                  </button>
+                ))
+            }
             band={
               p.song && (
                 <BandPanel

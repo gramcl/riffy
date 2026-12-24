@@ -8,6 +8,7 @@ import { App } from "./App";
 import { backup, fresh, restore, type Project } from "./music";
 import { librarySchema, playerSchema } from "./personal";
 import type { LocalData } from "./App";
+import { takeSchema } from "./takes";
 
 async function start() {
   const local: LocalData = {};
@@ -38,6 +39,17 @@ async function start() {
         initial: player.data,
         save: (value) => db.put("scores", value, "player"),
       };
+    const takes = await db.getAll(
+      "scores",
+      IDBKeyRange.bound("take:", "take;", false, true),
+    );
+    local.takes = {
+      initial: takes
+        .map((value) => takeSchema.parse(value))
+        .sort((a, b) => b.created - a.created),
+      put: (take) => db.put("scores", take, `take:${take.id}`),
+      remove: (id) => db.delete("scores", `take:${id}`),
+    };
   } catch {
     /* Keep unreadable storage untouched. */
   }

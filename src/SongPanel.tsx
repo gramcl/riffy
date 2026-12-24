@@ -152,6 +152,7 @@ function Sheet({
 export function SongPanel({
   project,
   band,
+  recordings,
   initialSelection,
   hear,
   playSection,
@@ -165,6 +166,7 @@ export function SongPanel({
 }: {
   project: Project;
   band: React.ReactNode;
+  recordings: (section: Section) => React.ReactNode;
   initialSelection: string;
   hear: (symbol: Chord) => void;
   playSection: (s: Section, first: number) => void;
@@ -377,6 +379,7 @@ export function SongPanel({
           <button aria-label="Remove occurrence" onClick={remove}>
             <Trash2 />
           </button>
+          {recordings(s)}
         </div>
         <div className="linkNotice">
           {linked.length > 1 ? (

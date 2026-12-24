@@ -1095,6 +1095,89 @@ form button svg {
 .personal::backdrop {
   background: #251d4190;
 }
+.takes {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.takes p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.takes .captureBox {
+  display: grid;
+  gap: 12px;
+  background: #f7f5fc;
+  padding: 16px;
+  border-radius: 14px;
+}
+.takes .record {
+  background: #bb254d;
+  border: none;
+  color: white;
+}
+.takes meter,
+.takes select,
+.takes input {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.takes meter {
+  height: 22px;
+  accent-color: #138669;
+}
+.takeWave {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 76px;
+  background: #f6f4fc;
+  border-radius: 12px;
+  padding: 6px;
+}
+.takeWave span {
+  background: var(--accent);
+  flex: 1;
+  border-radius: 4px;
+}
+.markers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.takes .markers input[type="range"] {
+  height: 32px;
+  margin: 0;
+  padding: 0;
+}
+.takes .takeButtons {
+  justify-content: flex-start;
+}
+@media (max-width: 600px) {
+  .workspaceTools .personalTools {
+    gap: 5px;
+  }
+  .workspaceTools .personalTools button {
+    flex: auto;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .takes button {
+    padding-inline: 7px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .takes .captureBox {
+    padding: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .personalTools button:not(:first-child) svg {
+    display: none;
+  }
+}
 .panelTitle {
   position: sticky;
   top: 0;

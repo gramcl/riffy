@@ -1,6 +1,6 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 7, all editing, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 8, all editing, recording, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
 
 ## Try two loops
 
@@ -74,6 +74,14 @@ For a matched rhythm section, choose the same style in both menus. **Grunge** le
 
 **Keep band** saves the rhythm with the song, including in JSON backups. **Discard** drops the preview. Subsequent rhythm changes and **Remove band** support Undo. Use **Play section** with Loop and Count-in to practise one part. Mute the guide guitar and play along. Mute, solo, volume and pan work during playback and reset on reload.
 
+## Phase 8: capture a performance
+
+Open **Takes** from any editor. Turn on **Count-in** for four clicks at the project tempo, or press **Record** to start immediately. Only Record requests microphone access. Watch the input meter, play your idea and press **Stop recording** to release the microphone.
+
+Move **Start** and **End** to isolate a phrase. Turn on **Repeat** and press **Play take** to practise over it. **Reset trim** restores the full recording. Choose **Attach to section** to reopen the take from Song, including from linked repeats. The recording plays separately from the arrangement. Deleting a take removes its audio and link without changing the song.
+
+**Download original** saves the full, untrimmed audio. Project JSON excludes recordings, trim points and links. These stay in this browser, so download anything you want to keep before clearing site data. If storage fills up, download the unsaved take before reloading or free space and retry.
+
 ## Run and verify
 
 Use Node.js 22.18+ with native TypeScript support (tested on 26.15.1) and npm. Serve on localhost or HTTPS.
@@ -131,6 +139,9 @@ In a second terminal:
 | 6 | Five saved ideas, two in E, filtered playback at 80 BPM, independent song edits, open-only requests, no matches, preference removal and separate history deletion | passed |
 | 7 | Chord roots, rests, linked sections, ten drum loops each at 96 and 120 BPM, live mixing, count-in and unchanged guitar notes after removal | passed |
 | 7 | Guitarist plays along with the guide muted | untested |
+| 8 | Chromium simulated microphone: 20-second take, trimmed loop, section link, reload, identical original download, mic release, no HTTP requests and independent deletion | passed |
+| 8 | Simulated permission denial, storage exhaustion and interrupted capture preserve earlier recording and song | passed |
+| 8 | Record a guitar with a physical phone microphone | untested |
 
 ## Implementation notes
 
