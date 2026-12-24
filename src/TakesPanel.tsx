@@ -6,6 +6,7 @@ import { compileRiff, type Riff } from "./riff";
 import { schedule } from "./timing";
 import { defaults, guitarOutput } from "./guitar";
 import { Transcription } from "./Transcription";
+import type { CopyToSong } from "./SongPanel";
 
 export function useTakes(store?: TakeStore) {
   const [items, set] = useState(store?.initial ?? []);
@@ -56,11 +57,13 @@ function Player({
   save,
   project,
   apply,
+  copy,
 }: {
   take: Take;
   save: (take: Take) => void;
   project: Project;
   apply: (riff: Riff) => void;
+  copy: CopyToSong;
 }) {
   const [buffer, load] = useState<AudioBuffer>();
   const [error, warn] = useState("");
@@ -252,6 +255,7 @@ function Player({
           )
         }
         apply={apply}
+        copy={copy}
       />
     </>
   );
@@ -263,12 +267,14 @@ export function TakesPanel({
   initial,
   lock,
   apply,
+  copy,
 }: {
   project: Project;
   takes: ReturnType<typeof useTakes>;
   initial?: string;
   lock: (busy: boolean) => void;
   apply: (riff: Riff) => void;
+  copy: CopyToSong;
 }) {
   const [id, select] = useState(initial);
   const [count, countIn] = useState(false);
@@ -399,6 +405,7 @@ export function TakesPanel({
             save={takes.save}
             project={project}
             apply={apply}
+            copy={copy}
           />
           <label>
             Attach to section

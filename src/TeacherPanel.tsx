@@ -154,6 +154,12 @@ export function Teacher({
         </p>
       ) : (
         <>
+          {!busy && !answer && (
+            <p>
+              Try an ending after {project.bars[n - 1].symbol} and listen for
+              how it leads back to {home}. Previewing keeps your chords intact.
+            </p>
+          )}
           <div className="row teacherSetup">
             <span>
               {n === 1 ? "Bar 1" : `Bars 1–${n}`} · back to {home}

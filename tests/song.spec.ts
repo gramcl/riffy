@@ -1,6 +1,47 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+test("copy sketches into independent song sections on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await expect(page.locator(".startPaths button")).toHaveCount(4);
+  await click("Chords");
+  await click("Try an example");
+  const tone = page.getByRole("slider", { name: "Tone" });
+  await expect(tone).toBeHidden();
+  await click("Sound controls");
+  await expect(tone).toBeVisible();
+  await click("Explore endings");
+  await expect(page.locator(".teacher button").first()).toBeFocused();
+  await click("Preview D");
+  await expect(page.locator(".songCopy")).toBeHidden();
+  await click("Reject");
+  await page.getByText("Add to song", { exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "New section" })
+    .selectOption("Chorus");
+  await click("Add Chorus · 3 bars");
+  await page.getByLabel("Chord at bar 1").selectOption("D");
+  await click("Chords");
+  await expect(page.locator(".bar b").first()).toHaveText("Em");
+  await click("Riff tab");
+  await click("Fret 7");
+  await click("Riff variations");
+  await expect(
+    page.getByRole("group", { name: "Bar variations" }),
+  ).toBeFocused();
+  await page.getByText("Add to song", { exact: true }).click();
+  await click("Add Verse · 2 bars");
+  await expect(page.getByLabel("Bar 4, 1, string 6: fret 7")).toBeVisible();
+  await click("Undo");
+  await expect(page.locator(".orderRow")).toHaveCount(1);
+  await expect(page.getByLabel("Chord at bar 1")).toHaveValue("D");
+});
+
 test("linked chorus, independent ending, reorder, reload and print from an exported song", async ({
   page,
 }) => {

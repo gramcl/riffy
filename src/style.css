@@ -139,6 +139,140 @@ section {
   z-index: 2;
   box-shadow: 0 3px 10px #28234409;
 }
+.launch {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #f0edff;
+  margin-bottom: 16px;
+}
+.launch .strings {
+  top: 0;
+  height: 100%;
+  opacity: 0.72;
+}
+.startPaths {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 18px 0;
+}
+.startPaths button {
+  flex-direction: column;
+  align-items: start;
+  padding: 17px;
+  text-align: left;
+  border-radius: 14px;
+}
+.startPaths button > svg.lucide {
+  width: 30px;
+  height: 30px;
+  color: var(--accent);
+}
+.startPaths button:nth-child(2) > svg {
+  color: #127967;
+}
+.startPaths button:nth-child(3) > svg {
+  color: #c03f67;
+}
+.startPaths button:nth-child(4) > svg {
+  color: #b46014;
+}
+.startPaths b {
+  font-size: 20px;
+}
+.startPaths small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.startExtras,
+.copyOptions .row {
+  flex-wrap: wrap;
+}
+.startExtras span {
+  color: var(--accent);
+}
+.mixToggle {
+  display: none;
+}
+.songCopy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.songCopy > button[aria-expanded] {
+  gap: 6px;
+  background: #eae5ff;
+  color: #5736ba;
+}
+.songCopy > button[aria-expanded="true"] svg {
+  transform: rotate(45deg);
+}
+.copyOptions {
+  flex-basis: 100%;
+  padding: 14px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.copyOptions p {
+  margin: 0 0 10px;
+}
+.copyOptions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.copyOptions select {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px;
+}
+@media (max-width: 800px) {
+  .startPaths {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .startPaths button {
+    padding: 12px;
+    gap: 5px;
+  }
+  .startPaths b {
+    font-size: 16px;
+  }
+  .launch h1 {
+    font-size: 23px;
+  }
+  .startExtras button:first-child {
+    flex-basis: 100%;
+  }
+  .startExtras button {
+    flex: auto;
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .voices button.mixToggle {
+    display: flex;
+    flex: 0 0 42px;
+    color: var(--accent);
+  }
+  .mix[data-open="false"] {
+    display: none;
+  }
+  .songCopy > button {
+    font-size: 13px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+}
 .sound {
   display: flex;
   align-items: center;

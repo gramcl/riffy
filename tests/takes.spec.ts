@@ -84,6 +84,15 @@ test("compare a local transcription, edit a fingering and undo without changing 
   await click("Replace riff");
   await click("Undo");
   await expect(page.locator('[data-cell="2-1"]')).toHaveText("7");
+  await click("Takes");
+  await click("Transcribe to tab");
+  await page.getByRole("dialog").getByText("Add to song").click();
+  await click("Add Verse · 2 bars");
+  await expect(page.locator(".songHeader")).toContainText("42 bars");
+  await click("Undo");
+  await expect(page.locator(".songHeader")).toContainText("40 bars");
+  await click("Riff tab");
+  await expect(page.locator('[data-cell="2-1"]')).toHaveText("7");
   await click("Undo");
   await expect(page.getByText("Try E5 · G5 · A5 · G5")).toBeVisible();
   await click("Takes");

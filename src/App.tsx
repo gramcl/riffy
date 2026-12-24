@@ -10,7 +10,10 @@ import {
   GitCompareArrows,
   Guitar,
   Library,
+  ListMusic,
   Mic,
+  Piano,
+  SlidersHorizontal,
   UserRound,
   RotateCcw,
   Minus,
@@ -32,7 +35,7 @@ import { bandOutput } from "./band";
 import { BandPanel, initialMix } from "./BandPanel";
 import { GroovePanel } from "./GroovePanel";
 import { RiffPanel } from "./RiffPanel";
-import { SongPanel } from "./SongPanel";
+import { SongPanel, SongCopy } from "./SongPanel";
 import { compileSong, occurrence, section, snapshot } from "./song";
 import { ClipLibrary, Profile } from "./PersonalPanel";
 import { TakesPanel, useTakes } from "./TakesPanel";
@@ -229,6 +232,8 @@ export function App({
   const [mode, show] = useState(
     initial.song ? "Song" : initial.riff ? "Riff tab" : "Chords",
   );
+  const [started, begin] = useState(false);
+  const [mixOpen, toggleMix] = useState(false);
   const tab = mode === "Riff tab",
     arranging = mode === "Song";
   const [alternative, previewRiff] = useState<Riff>();
@@ -272,6 +277,48 @@ export function App({
     full = n === 16,
     symbol = bars[selected]?.symbol ?? "Em";
   const candidates = keys(p);
+  const starting =
+    !started &&
+    !tab &&
+    !arranging &&
+    !n &&
+    !p.riff &&
+    !p.song &&
+    !past.length &&
+    !future.length;
+  function switchEditor(label: string) {
+    begin(true);
+    stop();
+    suggest(undefined);
+    propose(undefined);
+    previewRiff(undefined);
+    hearOriginal(false);
+    show(label);
+    window.scrollTo(0, 0);
+  }
+  function copyToSong(clip: Parameters<typeof snapshot>[0], name: string) {
+    const next = section(name, snapshot(clip)),
+      item = occurrence(next);
+    change({
+      ...p,
+      song: {
+        ...p.song,
+        sections: [...(p.song?.sections ?? []), next],
+        order: [...(p.song?.order ?? []), item],
+      },
+    });
+    selectAdded(item.id);
+    show("Song");
+    dialog.current?.close();
+    requestAnimationFrame(() =>
+      document
+        .querySelector(".sectionEdit")
+        ?.scrollIntoView({ block: "start" }),
+    );
+  }
+  function tryExample() {
+    change({ ...p, bars: example().bars }, 0);
+  }
   useEffect(
     () => () => {
       clearTimeout(pending.current);
@@ -574,6 +621,51 @@ export function App({
         </div>
       </header>
       <main className="wrap">
+        {starting && (
+          <section className="launch">
+            <Strings />
+            <h1>What are you working on?</h1>
+            <div className="startPaths">
+              {(
+                [
+                  ["Chords", Piano, "Write a progression"],
+                  ["Riff tab", Guitar, "Write a riff"],
+                  ["Takes", Mic, "Record an idea"],
+                  ["Song", ListMusic, "Build a song"],
+                ] as const
+              ).map(([label, Icon, title]) => (
+                <button
+                  key={label}
+                  aria-label={label}
+                  aria-description={title}
+                  onClick={() =>
+                    label === "Takes" ? openTools(label) : switchEditor(label)
+                  }
+                >
+                  <Icon />
+                  <b>{title}</b>
+                  <small>
+                    {label}
+                    <ArrowRight />
+                  </small>
+                </button>
+              ))}
+            </div>
+            <div className="row startExtras">
+              <button onClick={tryExample}>
+                Try an example <span aria-hidden="true">Em · C · G</span>
+              </button>
+              <button onClick={() => openTools("Clip library")}>
+                <Library />
+                Clip library
+              </button>
+              <button onClick={() => openTools("Player profile")}>
+                <UserRound />
+                Player profile
+              </button>
+            </div>
+          </section>
+        )}
         {status === "Unsaved" && (
           <p role="alert">
             Unsaved. Export a backup before leaving.{" "}
@@ -671,103 +763,134 @@ export function App({
             </button>
           </p>
         )}
-        <section className="sound" aria-label="Guitar sound">
-          <div className="voices row" role="group" aria-label="Guitar">
-            <Guitar />
-            {(Object.keys(guitars) as Sound["guitar"][]).map((guitar) => (
-              <button
-                key={guitar}
-                aria-pressed={sound.guitar === guitar}
-                onClick={() => updateSound({ ...sound, guitar })}
-              >
-                {guitars[guitar]}
-              </button>
-            ))}
-          </div>
-          <div className="mix row">
-            {(
-              [
-                ["tone", "Tone", "Warm", "Bright"],
-                ["room", "Room", "Dry", "Spacious"],
-                ["strum", "Strum", "Tight", "Loose"],
-              ] as const
-            )
-              .filter(([key]) => !tab || key !== "strum")
-              .map(([key, label, low, high]) => (
-                <label key={key}>
-                  <b>{label}</b>
-                  <output>
-                    {sound[key]}
-                    {key === "strum" ? " ms" : "%"}
-                  </output>
-                  <input
-                    aria-label={label}
-                    aria-valuetext={`${sound[key]}${key === "strum" ? " milliseconds" : " percent"}, ${low} to ${high}`}
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={sound[key]}
-                    onChange={(e) =>
-                      updateSound({ ...sound, [key]: +e.target.value }, true)
-                    }
-                  />
-                  <small>{low}</small>
-                  <small>{high}</small>
-                </label>
+        {!starting && (
+          <section className="sound" aria-label="Guitar sound">
+            <div className="voices row" role="group" aria-label="Guitar">
+              <Guitar />
+              {(Object.keys(guitars) as Sound["guitar"][]).map((guitar) => (
+                <button
+                  key={guitar}
+                  aria-pressed={sound.guitar === guitar}
+                  onClick={() => updateSound({ ...sound, guitar })}
+                >
+                  {guitars[guitar]}
+                </button>
               ))}
-            <button
-              aria-label="Reset sound"
-              title="Reset sound"
-              onClick={() => updateSound(defaults)}
-            >
-              <RotateCcw />
-            </button>
-          </div>
-          {fallback && current >= 0 && (
-            <small role="status">
-              Guitar samples unavailable. Using the synth. Press Play to retry.
-            </small>
-          )}
-        </section>
-        <div className="row workspaceTools">
-          <div
-            className="row mode workspaceMode"
-            role="group"
-            aria-label="Editor"
-          >
-            {["Chords", "Riff tab", "Song"].map((label) => (
               <button
-                key={label}
-                aria-pressed={mode === label}
-                onClick={() => {
-                  if (mode === label) return;
-                  stop();
-                  suggest(undefined);
-                  propose(undefined);
-                  previewRiff(undefined);
-                  hearOriginal(false);
-                  show(label);
-                }}
+                className="mixToggle"
+                aria-label="Sound controls"
+                aria-expanded={mixOpen}
+                aria-controls="sound-mix"
+                onClick={() => toggleMix(!mixOpen)}
               >
-                {label}
+                <SlidersHorizontal />
               </button>
-            ))}
-          </div>
-          <div className="row personalTools">
-            {["Takes", "Clip library", "Player profile"].map((label) => (
-              <button key={label} onClick={() => openTools(label)}>
-                {label === "Takes" ? (
-                  <Mic />
-                ) : label === "Clip library" ? (
-                  <Library />
-                ) : (
-                  <UserRound />
-                )}
-                {label}
+            </div>
+            <div className="mix row" id="sound-mix" data-open={mixOpen}>
+              {(
+                [
+                  ["tone", "Tone", "Warm", "Bright"],
+                  ["room", "Room", "Dry", "Spacious"],
+                  ["strum", "Strum", "Tight", "Loose"],
+                ] as const
+              )
+                .filter(([key]) => !tab || key !== "strum")
+                .map(([key, label, low, high]) => (
+                  <label key={key}>
+                    <b>{label}</b>
+                    <output>
+                      {sound[key]}
+                      {key === "strum" ? " ms" : "%"}
+                    </output>
+                    <input
+                      aria-label={label}
+                      aria-valuetext={`${sound[key]}${key === "strum" ? " milliseconds" : " percent"}, ${low} to ${high}`}
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={sound[key]}
+                      onChange={(e) =>
+                        updateSound({ ...sound, [key]: +e.target.value }, true)
+                      }
+                    />
+                    <small>{low}</small>
+                    <small>{high}</small>
+                  </label>
+                ))}
+              <button
+                aria-label="Reset sound"
+                title="Reset sound"
+                onClick={() => updateSound(defaults)}
+              >
+                <RotateCcw />
               </button>
-            ))}
+            </div>
+            {fallback && current >= 0 && (
+              <small role="status">
+                Guitar samples unavailable. Using the synth. Press Play to
+                retry.
+              </small>
+            )}
+          </section>
+        )}
+        {!starting && (
+          <div className="row workspaceTools">
+            <div
+              className="row mode workspaceMode"
+              role="group"
+              aria-label="Editor"
+            >
+              {["Chords", "Riff tab", "Song"].map((label) => (
+                <button
+                  key={label}
+                  aria-pressed={mode === label}
+                  onClick={() => {
+                    if (mode !== label) switchEditor(label);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="row personalTools">
+              {["Takes", "Clip library", "Player profile"].map((label) => (
+                <button key={label} onClick={() => openTools(label)}>
+                  {label === "Takes" ? (
+                    <Mic />
+                  ) : label === "Clip library" ? (
+                    <Library />
+                  ) : (
+                    <UserRound />
+                  )}
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
+        {!arranging && canPlay && !preview && !alternative && !variation && (
+          <SongCopy
+            key={mode}
+            project={p}
+            clip={tab ? { kind: "riff", riff } : { kind: "chords", bars }}
+            copy={copyToSong}
+          >
+            {(tab || !full) && (
+              <button
+                onClick={() =>
+                  document
+                    .querySelector<HTMLElement>(
+                      tab ? ".riff .riffCompare" : ".teacher button",
+                    )
+                    ?.focus()
+                }
+              >
+                <GitCompareArrows />
+                {tab ? "Riff variations" : "Explore endings"}
+              </button>
+            )}
+          </SongCopy>
+        )}
         {!!takes.unsaved.length && (
           <p role="alert">
             Unsaved recordings or edits. Open Takes to retry or download before
@@ -809,6 +932,7 @@ export function App({
               takes={takes}
               initial={takeId}
               lock={lock}
+              copy={copyToSong}
               apply={(riff) => {
                 change({ ...p, riff });
                 show("Riff tab");
@@ -844,21 +968,7 @@ export function App({
                   -1,
                 );
               }}
-              copy={({ clip, name }) => {
-                const next = section(name, snapshot(clip)),
-                  item = occurrence(next);
-                change({
-                  ...p,
-                  song: {
-                    ...p.song,
-                    sections: [...(p.song?.sections ?? []), next],
-                    order: [...(p.song?.order ?? []), item],
-                  },
-                });
-                selectAdded(item.id);
-                show("Song");
-                dialog.current?.close();
-              }}
+              copy={({ clip, name }) => copyToSong(clip, name)}
             />
           )}
           {panel === "Player profile" && (
@@ -957,160 +1067,99 @@ export function App({
         )}
         <div className="layout" hidden={mode !== "Chords"}>
           <div className="editor">
-            <section>
-              <div className="row heading">
-                <h2>Progression</h2>
-                <small>{n} / 16 bars</small>
-                <div className="row tools">
-                  <button
-                    title="Undo"
-                    aria-label="Undo"
-                    disabled={!past.length}
-                    onClick={undo}
-                  >
-                    <Undo2 />
-                  </button>
-                  <button
-                    title="Redo"
-                    aria-label="Redo"
-                    disabled={!future.length}
-                    onClick={redo}
-                  >
-                    <Redo2 />
-                  </button>
-                  <i />
-                  <button
-                    disabled={!n}
-                    onClick={() => change({ ...p, bars: [] })}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-              {!n ? (
-                <div className="empty">
-                  <Strings />
-                  <h1>Start a progression</h1>
-                  <p>Pick chords below or start with Em, C and G.</p>
-                  <button
-                    onClick={() =>
-                      change(
-                        p.riff || p.song
-                          ? { ...p, bars: example().bars }
-                          : example(),
-                        0,
-                      )
-                    }
-                  >
-                    Try an example <ArrowRight />
-                  </button>
-                </div>
-              ) : (
-                <div className="bars">
-                  {bars.map((b, i) => (
+            {!starting && (
+              <section>
+                <div className="row heading">
+                  <h2>Progression</h2>
+                  <small>{n} / 16 bars</small>
+                  <div className="row tools">
                     <button
-                      key={b.id}
-                      className="bar"
-                      data-chord={b.symbol}
-                      aria-label={`Bar ${i + 1}: ${b.symbol}`}
-                      aria-pressed={selected === i}
-                      aria-current={current === i}
-                      onClick={() => {
-                        if (audition || variation) stop();
-                        suggest(undefined);
-                        select(i);
-                        replacing(false);
-                      }}
+                      title="Undo"
+                      aria-label="Undo"
+                      disabled={!past.length}
+                      onClick={undo}
                     >
-                      <small>{String(i + 1).padStart(2, "0")}</small>
-                      {current === i && <AudioLines />}
-                      <b>{b.symbol}</b>
-                      <Diagram symbol={b.symbol} />
+                      <Undo2 />
                     </button>
-                  ))}
-                  {preview ? (
                     <button
-                      className="more bar"
-                      aria-current={current === n}
-                      onClick={() => play(preview)}
+                      title="Redo"
+                      aria-label="Redo"
+                      disabled={!future.length}
+                      onClick={redo}
                     >
-                      <small>Preview</small>
-                      {current === n && <AudioLines />}
-                      <b>{preview}</b>
-                      <Diagram symbol={preview} />
+                      <Redo2 />
                     </button>
-                  ) : (
-                    n % 4 !== 0 && (
+                    <i />
+                    <button
+                      disabled={!n}
+                      onClick={() => change({ ...p, bars: [] })}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+                {!n ? (
+                  <div className="empty">
+                    <Strings />
+                    <h1>Start a progression</h1>
+                    <p>Pick chords below or start with Em, C and G.</p>
+                    <button onClick={tryExample}>
+                      Try an example <ArrowRight />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="bars">
+                    {bars.map((b, i) => (
                       <button
-                        className="more"
+                        key={b.id}
+                        className="bar"
+                        data-chord={b.symbol}
+                        aria-label={`Bar ${i + 1}: ${b.symbol}`}
+                        aria-pressed={selected === i}
+                        aria-current={current === i}
                         onClick={() => {
+                          if (audition || variation) stop();
+                          suggest(undefined);
+                          select(i);
                           replacing(false);
-                          focusPalette();
                         }}
                       >
-                        <Plus />
-                        Add bar
+                        <small>{String(i + 1).padStart(2, "0")}</small>
+                        {current === i && <AudioLines />}
+                        <b>{b.symbol}</b>
+                        <Diagram symbol={b.symbol} />
                       </button>
-                    )
-                  )}
-                </div>
-              )}
-            </section>
-            {n > 0 && (
-              <GroovePanel
-                bar={bars[selected]}
-                index={selected}
-                multiple={n > 1}
-                slot={current === selected ? slot : -1}
-                practice={practice}
-                configure={(value) => {
-                  stop();
-                  configure(value);
-                }}
-                variation={variation}
-                audition={audition}
-                listen={(value) => {
-                  if (value !== "original") suggest(value);
-                  play(undefined, sound, true, value);
-                }}
-                reject={() => {
-                  stop();
-                  suggest(undefined);
-                }}
-                edit={(pattern, all) =>
-                  change({
-                    ...p,
-                    bars: bars.map((b, i) =>
-                      all || i === selected ? { ...b, pattern } : b,
-                    ),
-                  })
-                }
-              />
+                    ))}
+                    {preview ? (
+                      <button
+                        className="more bar"
+                        aria-current={current === n}
+                        onClick={() => play(preview)}
+                      >
+                        <small>Preview</small>
+                        {current === n && <AudioLines />}
+                        <b>{preview}</b>
+                        <Diagram symbol={preview} />
+                      </button>
+                    ) : (
+                      n % 4 !== 0 && (
+                        <button
+                          className="more"
+                          onClick={() => {
+                            replacing(false);
+                            focusPalette();
+                          }}
+                        >
+                          <Plus />
+                          Add bar
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
+              </section>
             )}
-            <Teacher
-              key={`${p.revision}-${player.level}-${player.openOnly}`}
-              player={player}
-              record={(entry) =>
-                setPlayer((old) => ({
-                  ...old,
-                  lessons: [entry, ...old.lessons],
-                }))
-              }
-              project={p}
-              preview={teacherPreview ? preview : undefined}
-              audition={(c) => {
-                fromTeacher(true);
-                propose(c);
-                play(c);
-              }}
-              original={() => play()}
-              apply={(c) => add([c])}
-              reject={() => {
-                stop();
-                propose(undefined);
-              }}
-            />
-            <section>
+            <section className="chordPicker">
               <div className="row heading">
                 <h2>Chord palette</h2>
                 {n > 0 && (
@@ -1172,6 +1221,62 @@ export function App({
                 }
               />
             </section>
+            {n > 0 && (
+              <GroovePanel
+                bar={bars[selected]}
+                index={selected}
+                multiple={n > 1}
+                slot={current === selected ? slot : -1}
+                practice={practice}
+                configure={(value) => {
+                  stop();
+                  configure(value);
+                }}
+                variation={variation}
+                audition={audition}
+                listen={(value) => {
+                  if (value !== "original") suggest(value);
+                  play(undefined, sound, true, value);
+                }}
+                reject={() => {
+                  stop();
+                  suggest(undefined);
+                }}
+                edit={(pattern, all) =>
+                  change({
+                    ...p,
+                    bars: bars.map((b, i) =>
+                      all || i === selected ? { ...b, pattern } : b,
+                    ),
+                  })
+                }
+              />
+            )}
+            {!!n && (
+              <Teacher
+                key={`${p.revision}-${player.level}-${player.openOnly}`}
+                player={player}
+                record={(entry) =>
+                  setPlayer((old) => ({
+                    ...old,
+                    lessons: [entry, ...old.lessons],
+                  }))
+                }
+                project={p}
+                preview={teacherPreview ? preview : undefined}
+                audition={(c) => {
+                  fromTeacher(true);
+                  propose(c);
+                  play(c);
+                }}
+                original={() => play()}
+                apply={(c) => add([c])}
+                reject={() => {
+                  stop();
+                  propose(undefined);
+                }}
+              />
+            )}
           </div>
           <aside>
             <section className="inspector">
@@ -1263,7 +1368,7 @@ export function App({
             </section>
           </aside>
         </div>
-        <section className="compare" hidden={mode !== "Chords"}>
+        <section className="compare" hidden={mode !== "Chords" || !n}>
           <div className="row">
             <GitCompareArrows />
             <h2>Compare endings</h2>

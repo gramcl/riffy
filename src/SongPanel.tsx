@@ -52,6 +52,70 @@ const presets = [
   "Outro",
 ];
 
+type Sketch = Parameters<typeof snapshot>[0];
+export type CopyToSong = (clip: Sketch, name: string) => void;
+
+export function SongCopy({
+  project,
+  clip,
+  copy,
+  children,
+}: {
+  project: Project;
+  clip: Sketch;
+  copy: CopyToSong;
+  children?: React.ReactNode;
+}) {
+  const [name, choose] = useState("Verse");
+  const [open, setOpen] = useState(false);
+  const bars =
+    clip.kind === "chords"
+      ? clip.bars.length
+      : clip.riff.lengthTicks / barTicks;
+  const used = project.song ? (timeline(project.song).at(-1)?.last ?? 0) : 0;
+  const fits = used + bars <= maxSongBars;
+  return (
+    <div className="songCopy">
+      {children}
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Plus />
+        Add to song
+      </button>
+      {open && (
+        <div className="copyOptions">
+          {fits ? (
+            <>
+              <p>
+                Copy {clip.kind === "chords" ? "these chords" : "this riff"}{" "}
+                into {used ? "a new section at the end" : "your first section"}.
+                You can edit the copy separately.
+              </p>
+              <div className="row">
+                <label>
+                  New section
+                  <select value={name} onChange={(e) => choose(e.target.value)}>
+                    {presets.map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+                <button className="primary" onClick={() => copy(clip, name)}>
+                  Add {name} · {bars} {bars === 1 ? "bar" : "bars"}
+                </button>
+              </div>
+            </>
+          ) : (
+            <p role="alert">
+              This needs {bars} bars. Your song has room for{" "}
+              {maxSongBars - used}. Shorten it first.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function tab(riff: Riff, offset: number) {
   return ["e", "B", "G", "D", "A", riff.tuning === "Drop D" ? "D" : "E"]
     .map((name, row) => {
@@ -600,6 +664,7 @@ export function SongPanel({
                   onClick={() => {
                     write(undefined);
                     select(r.id);
+                    revealEditor();
                   }}
                 >
                   {r.index + 1}

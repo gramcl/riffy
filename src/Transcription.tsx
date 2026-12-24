@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { AudioLines, Play, Square } from "lucide-react";
 import { tabString, type Project } from "./music";
 import type { Riff } from "./riff";
+import { SongCopy, type CopyToSong } from "./SongPanel";
 import {
   detect,
   positions,
@@ -26,6 +27,7 @@ export function Transcription({
   stop,
   play,
   apply,
+  copy,
 }: {
   project: Project;
   buffer: AudioBuffer;
@@ -35,6 +37,7 @@ export function Transcription({
   stop: () => void;
   play: (riff?: Riff) => void;
   apply: (riff: Riff) => void;
+  copy: CopyToSong;
 }) {
   const [draft, setDraft] = useState<DraftNote[]>();
   const [step, select] = useState(0);
@@ -226,9 +229,8 @@ export function Transcription({
       </div>
       <p>
         {replacing
-          ? "Applying replaces your current riff. You can undo it."
-          : "Only applying saves this draft to Riff tab."}{" "}
-        Your recording stays intact.
+          ? "Replace your riff, or add the draft to your song without replacing it."
+          : "Apply to edit in Riff tab, or add this draft straight to your song."}
       </p>
       <div className="row">
         <button
@@ -247,6 +249,9 @@ export function Transcription({
           {replacing ? "Replace riff" : "Apply to riff"}
         </button>
       </div>
+      {!!draft.length && (
+        <SongCopy project={project} clip={{ kind: "riff", riff }} copy={copy} />
+      )}
     </div>
   );
 }

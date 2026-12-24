@@ -1,6 +1,8 @@
 # Riffy
 
-Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 9, editing, recording, transcription, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+Riffy is a local-first guitar workbench for writing chord progressions, rhythms and riffs and arranging them into songs. Through phase 9.5, editing, recording, transcription, playback and local teaching work without an account or AI key. Live coaching uses an optional Node server.
+
+Start with chords, a riff, a recording or an empty song. **Add to song** copies your progression, riff or transcription draft into a new section. Choose a section name and confirm the bar count. Edit the copy independently, or use **Undo** in Song to remove it. You can also write directly in Song. On phones, tap the sliders beside the guitar voices for Tone, Room and Strum.
 
 ## Try two loops
 

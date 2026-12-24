@@ -454,7 +454,12 @@ export function RiffPanel({
   function variations() {
     return (
       <>
-        <div className="row riffCompare">
+        <div
+          className="row riffCompare"
+          tabIndex={-1}
+          role="group"
+          aria-label="Bar variations"
+        >
           <button
             disabled={!riff.notes.some((n) => n.step < 8)}
             onClick={() => {
