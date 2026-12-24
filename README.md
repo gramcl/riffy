@@ -68,6 +68,8 @@ In **Player profile**, choose the default teaching style and restrict suggestion
 
 In **Song**, create a section or try the 40-bar example. Choose **Try bass & drums**, then **Play band**. Compare with **Guitar only**. Tap an eighth-note cell to add or remove a bass, kick, snare or hi-hat attack. One rhythm repeats across the song. Bass follows each chord root, or the first note in a riff bar. Empty riff bars and gaps between clips stay silent.
 
+Choose **Bass style** and **Drum style** independently. Try **Root & fifth** with **Country train**, **Driving eighths** with **Indie rock**, or **Octave bounce** with **Funk**. Changing a style previews just that part against the other part. Tap **Play band** to listen. Editing the grid shows **Custom** when the pattern no longer matches a style.
+
 **Keep band** saves the rhythm with the song, including in JSON backups. **Discard** drops the preview. Subsequent rhythm changes and **Remove band** support Undo. Use **Play section** with Loop and Count-in to practise one part. Mute the guide guitar and play along. Mute, solo, volume and pan work during playback and reset on reload.
 
 ## Run and verify

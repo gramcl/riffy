@@ -5,11 +5,36 @@ import { secondsPerTick, ticksPerBeat } from "./timing";
 
 const steps = (...hits: number[]) =>
   Array.from({ length: 8 }, (_, i) => hits.includes(i));
+const quarters = steps(0, 2, 4, 6);
+const eighths = steps(0, 1, 2, 3, 4, 5, 6, 7);
+const backbeats = steps(2, 6);
+export const drumStyles: Record<
+  string,
+  Pick<Band, "kick" | "snare" | "hat">
+> = {
+  Backbeat: { kick: steps(0, 4), snare: backbeats, hat: eighths },
+  Acoustic: { kick: steps(0), snare: backbeats, hat: quarters },
+  "Country train": {
+    kick: steps(0, 4),
+    snare: steps(1, 2, 3, 5, 6, 7),
+    hat: quarters,
+  },
+  "Indie rock": { kick: steps(0, 3, 4, 7), snare: backbeats, hat: eighths },
+  "Half-time": { kick: steps(0, 3, 6), snare: steps(4), hat: eighths },
+  Funk: { kick: steps(0, 3, 5), snare: backbeats, hat: steps(1, 3, 5, 7) },
+};
+export const bassStyles: Record<string, Pick<Band, "bass" | "movement">> = {
+  "Two roots": { bass: steps(0, 4) },
+  Downbeat: { bass: steps(0) },
+  "Root & fifth": { bass: steps(0, 4), movement: "fifth" },
+  "Steady quarters": { bass: quarters },
+  "Driving eighths": { bass: eighths },
+  Syncopated: { bass: steps(0, 3, 5, 7) },
+  "Octave bounce": { bass: steps(0, 1, 3, 4, 5, 7), movement: "octave" },
+};
 export const backbeat: Band = {
-  bass: steps(0, 4),
-  kick: steps(0, 4),
-  snare: steps(2, 6),
-  hat: steps(0, 1, 2, 3, 4, 5, 6, 7),
+  ...bassStyles["Two roots"],
+  ...drumStyles.Backbeat,
 };
 const eighth = ticksPerBeat / 2;
 const drums = ["kick", "snare", "hat"] as const;
@@ -30,15 +55,20 @@ export function compileBand(song: Song, pattern: Band, bpm: number) {
       for (let i = 0; i < bars; i++) {
         const low = notes.find((n) => Math.floor(n.startTick / barTicks) === i);
         if (clip.kind === "riff" && !low) continue;
-        const root =
-          clip.kind === "chords"
-            ? chordParts(clip.bars[i].symbol).root
-            : low!.pitch % 12;
+        const chord =
+          clip.kind === "chords" ? chordParts(clip.bars[i].symbol) : undefined;
+        const root = chord?.root ?? low!.pitch % 12;
         // Keep the root in the octave starting on the bass's low E.
         const pitch = 28 + ((root + 8) % 12);
         for (let step = 0; step < 8; step++) {
           const tick = start + i * barTicks + step * eighth;
-          if (pattern.bass[step]) bass.push({ tick, pitch });
+          if (pattern.bass[step]) {
+            let note = pitch;
+            if (pattern.movement === "fifth" && step >= 4)
+              note += chord?.quality === "dim" ? 6 : 7;
+            if (pattern.movement === "octave" && step % 2) note += 12;
+            bass.push({ tick, pitch: note });
+          }
           for (const lane of drums)
             if (pattern[lane][step])
               hits.push({ tick, lane, velocity: step % 2 ? 0.65 : 1 });

@@ -1493,6 +1493,30 @@ form button svg {
 .band h2 {
   margin-right: auto;
 }
+.bandStyles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 10px;
+  max-width: 520px;
+}
+.bandStyles label {
+  font-weight: 650;
+  font-size: 14px;
+}
+.bandStyles select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  min-height: 44px;
+  background: #f7f6fd;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 7px;
+}
 .bandBody {
   display: grid;
   grid-template-columns: 1fr 1fr;

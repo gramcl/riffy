@@ -10,7 +10,36 @@ import {
   timeline,
 } from "./song";
 import { schedule } from "./timing";
-import { backbeat, compileBand } from "./band";
+import { backbeat, bassStyles, drumStyles, compileBand } from "./band";
+
+test("bass intervals follow each chord while the drum groove stays independent", () => {
+  const part = section("Verse", {
+    kind: "chords",
+    id: "a",
+    bars: [bar("Em"), bar("Cdim")],
+  });
+  const band = { ...bassStyles["Root & fifth"], ...drumStyles["Half-time"] };
+  const song = restore(
+    backup({
+      ...fresh(),
+      song: { sections: [part], order: [occurrence(part)], band },
+    }),
+  ).song!;
+  const { bass, hits } = compileBand(song, song.band!, 96);
+  expect(bass.map((n) => n.pitch)).toEqual([28, 35, 36, 42]);
+  expect(hits.filter((h) => h.lane === "snare").map((h) => h.tick)).toEqual([
+    960, 2880,
+  ]);
+  const bounce = compileBand(
+    song,
+    { ...band, ...bassStyles["Octave bounce"] },
+    96,
+  );
+  expect(bounce.bass.map((n) => n.pitch)).toEqual([
+    28, 40, 40, 28, 40, 40, 36, 48, 48, 36, 48, 48,
+  ]);
+  expect(bounce.hits).toEqual(hits);
+});
 
 test("the band follows edited roots, placement rests and repeats without changing guitar notes", () => {
   const verse = section("Verse", {

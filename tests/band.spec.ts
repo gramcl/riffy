@@ -1,5 +1,44 @@
 import { test, expect } from "@playwright/test";
 
+test("mix styles, customise one part, and discard or keep the preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const bass = page.getByLabel("Bass style"),
+    drums = page.getByLabel("Drum style");
+  await click("Song");
+  await click("Try a 40-bar song");
+  await click("Try bass & drums");
+  await bass.selectOption("Root & fifth");
+  await drums.selectOption("Country train");
+  await click("Keep band");
+  await click("Kick on 2 and");
+  await expect(drums).toHaveValue("");
+  await bass.selectOption("Driving eighths");
+  await expect(page.getByLabel("Kick on 2 and")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await click("Discard");
+  await expect(bass).toHaveValue("Root & fifth");
+  await drums.selectOption("Funk");
+  await expect(bass).toHaveValue("Root & fifth");
+  await bass.selectOption("Syncopated");
+  await click("Keep band");
+  await click("Undo");
+  await expect(bass).toHaveValue("Root & fifth");
+  await expect(drums).toHaveValue("");
+  await click("Redo");
+  await expect(page.locator(".saved")).toHaveText("Saved locally");
+  await page.reload();
+  await expect(bass).toHaveValue("Syncopated");
+  await expect(drums).toHaveValue("Funk");
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
+});
+
 test("practice band stays on the grid for ten loops, mixes live and survives reload", async ({
   page,
 }) => {

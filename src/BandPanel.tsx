@@ -1,11 +1,76 @@
 import { Drum, Play, Square } from "lucide-react";
-import { backbeat } from "./band";
+import { backbeat, bassStyles, drumStyles } from "./band";
 import type { Mix } from "./audio";
 import type { Band } from "./music";
 
 const tracks = { guitar: "Guide guitar", bass: "Bass", drums: "Drums" };
 const lanes = { bass: "Bass", kick: "Kick", snare: "Snare", hat: "Hi-hat" };
 const beats = ["1", "&", "2", "&", "3", "&", "4", "&"];
+const same = (a: boolean[], b: boolean[]) => a.every((on, i) => on === b[i]);
+
+function Styles({
+  pattern,
+  preview,
+}: {
+  pattern: Band;
+  preview: (next: Band) => void;
+}) {
+  const bass = Object.keys(bassStyles).find((name) => {
+    const style = bassStyles[name];
+    return (
+      pattern.movement === style.movement && same(pattern.bass, style.bass)
+    );
+  });
+  const drums = Object.keys(drumStyles).find((name) => {
+    const style = drumStyles[name];
+    return (
+      same(pattern.kick, style.kick) &&
+      same(pattern.snare, style.snare) &&
+      same(pattern.hat, style.hat)
+    );
+  });
+  return (
+    <div className="bandStyles">
+      <label>
+        Bass style
+        <select
+          value={bass ?? ""}
+          onChange={(e) => {
+            const { bass, movement } = bassStyles[e.target.value];
+            preview({ ...pattern, bass, movement });
+          }}
+        >
+          {!bass && (
+            <option value="" disabled>
+              Custom
+            </option>
+          )}
+          {Object.keys(bassStyles).map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Drum style
+        <select
+          value={drums ?? ""}
+          onChange={(e) =>
+            preview({ ...pattern, ...drumStyles[e.target.value] })
+          }
+        >
+          {!drums && (
+            <option value="" disabled>
+              Custom
+            </option>
+          )}
+          {Object.keys(drumStyles).map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
 const channel = { mute: false, solo: false, pan: 0, volume: 0.8 };
 export const initialMix: Mix = {
   guitar: channel,
@@ -57,9 +122,14 @@ export function BandPanel({
       </div>
       {pattern && (
         <>
+          <Styles pattern={pattern} preview={preview} />
           <p>
-            Tap a beat to change the rhythm across the song. Bass follows each
-            chord root or the first note of each riff bar.
+            Tap a beat to customise the song rhythm.{" "}
+            {pattern.movement === "fifth"
+              ? "Bass moves to the fifth on beats 3 and 4."
+              : pattern.movement === "octave"
+                ? "Bass jumps up an octave on the & beats."
+                : "Bass follows each chord root or the first note of each riff bar."}
           </p>
           <div className="bandBody">
             <div className="bandGrid">
@@ -69,7 +139,7 @@ export function BandPanel({
                   {beat}
                 </small>
               ))}
-              {(Object.keys(lanes) as (keyof Band)[]).map((id) => (
+              {(Object.keys(lanes) as (keyof typeof lanes)[]).map((id) => (
                 <div className="bandLane" key={id}>
                   <b>{lanes[id]}</b>
                   {pattern[id].map((on, i) => (

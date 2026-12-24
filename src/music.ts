@@ -184,7 +184,13 @@ const sectionSchema = z
   }, "Invalid or overlapping guitar placements");
 export const maxSongBars = 128;
 const lane = z.array(z.boolean()).length(8);
-const bandSchema = z.object({ bass: lane, kick: lane, snare: lane, hat: lane });
+const bandSchema = z.object({
+  bass: lane,
+  kick: lane,
+  snare: lane,
+  hat: lane,
+  movement: z.enum(["fifth", "octave"]).optional(),
+});
 export type Band = z.infer<typeof bandSchema>;
 const songSchema = z
   .object({
