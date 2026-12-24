@@ -24,6 +24,7 @@ function Styles({
   const drums = Object.keys(drumStyles).find((name) => {
     const style = drumStyles[name];
     return (
+      !!pattern.shuffleDrums === !!style.shuffleDrums &&
       same(pattern.kick, style.kick) &&
       same(pattern.snare, style.snare) &&
       same(pattern.hat, style.hat)
@@ -55,7 +56,11 @@ function Styles({
         <select
           value={drums ?? ""}
           onChange={(e) =>
-            preview({ ...pattern, ...drumStyles[e.target.value] })
+            preview({
+              ...pattern,
+              shuffleDrums: undefined,
+              ...drumStyles[e.target.value],
+            })
           }
         >
           {!drums && (
@@ -125,11 +130,15 @@ export function BandPanel({
           <Styles pattern={pattern} preview={preview} />
           <p>
             Tap a beat to customise the song rhythm.{" "}
-            {pattern.movement === "fifth"
-              ? "Bass moves to the fifth on beats 3 and 4."
-              : pattern.movement === "octave"
-                ? "Bass jumps up an octave on the & beats."
-                : "Bass follows each chord root or the first note of each riff bar."}
+            {pattern.movement === "boogie"
+              ? "Bass shuffles through the root, fifth, sixth and fifth."
+              : pattern.movement === "fifth"
+                ? "Bass moves to the fifth on beats 3 and 4."
+                : pattern.movement === "octave"
+                  ? "Bass jumps up an octave on the & beats."
+                  : "Bass follows each chord root or the first note of each riff bar."}
+            {pattern.shuffleDrums &&
+              " The drums play the & beats late for a shuffle feel."}
           </p>
           <div className="bandBody">
             <div className="bandGrid">

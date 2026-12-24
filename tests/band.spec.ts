@@ -36,6 +36,20 @@ test("mix styles, customise one part, and discard or keep the preview", async ({
   await page.reload();
   await expect(bass).toHaveValue("Syncopated");
   await expect(drums).toHaveValue("Funk");
+  await bass.selectOption("Blues");
+  await drums.selectOption("Blues");
+  await click("Keep band");
+  await expect(page.locator(".saved")).toHaveText("Saved locally");
+  await page.reload();
+  await expect(bass).toHaveValue("Blues");
+  await expect(drums).toHaveValue("Blues");
+  await drums.selectOption("Backbeat");
+  await expect(drums).toHaveValue("Backbeat");
+  await expect(bass).toHaveValue("Blues");
+  await bass.selectOption("Heavy rock");
+  await drums.selectOption("Grunge");
+  await expect(bass).toHaveValue("Heavy rock");
+  await expect(drums).toHaveValue("Grunge");
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
 });
 

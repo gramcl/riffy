@@ -189,7 +189,8 @@ const bandSchema = z.object({
   kick: lane,
   snare: lane,
   hat: lane,
-  movement: z.enum(["fifth", "octave"]).optional(),
+  movement: z.enum(["fifth", "octave", "boogie"]).optional(),
+  shuffleDrums: z.boolean().optional(),
 });
 export type Band = z.infer<typeof bandSchema>;
 const songSchema = z

@@ -70,6 +70,8 @@ In **Song**, create a section or try the 40-bar example. Choose **Try bass & dru
 
 Choose **Bass style** and **Drum style** independently. Try **Root & fifth** with **Country train**, **Driving eighths** with **Indie rock**, or **Octave bounce** with **Funk**. Changing a style previews just that part against the other part. Tap **Play band** to listen. Editing the grid shows **Custom** when the pattern no longer matches a style.
 
+For a matched rhythm section, choose the same style in both menus. **Grunge** leaves space around a half-time snare. **Heavy rock** locks the bass to paired kick hits. **Blues** plays a shuffled boogie line over a swung hi-hat. Only the parts set to Blues swing, so you can try straight bass against shuffled drums.
+
 **Keep band** saves the rhythm with the song, including in JSON backups. **Discard** drops the preview. Subsequent rhythm changes and **Remove band** support Undo. Use **Play section** with Loop and Count-in to practise one part. Mute the guide guitar and play along. Mute, solo, volume and pan work during playback and reset on reload.
 
 ## Run and verify

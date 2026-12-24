@@ -10,7 +10,7 @@ const eighths = steps(0, 1, 2, 3, 4, 5, 6, 7);
 const backbeats = steps(2, 6);
 export const drumStyles: Record<
   string,
-  Pick<Band, "kick" | "snare" | "hat">
+  Pick<Band, "kick" | "snare" | "hat" | "shuffleDrums">
 > = {
   Backbeat: { kick: steps(0, 4), snare: backbeats, hat: eighths },
   Acoustic: { kick: steps(0), snare: backbeats, hat: quarters },
@@ -22,6 +22,18 @@ export const drumStyles: Record<
   "Indie rock": { kick: steps(0, 3, 4, 7), snare: backbeats, hat: eighths },
   "Half-time": { kick: steps(0, 3, 6), snare: steps(4), hat: eighths },
   Funk: { kick: steps(0, 3, 5), snare: backbeats, hat: steps(1, 3, 5, 7) },
+  Grunge: { kick: steps(0, 3, 5), snare: steps(4), hat: quarters },
+  "Heavy rock": {
+    kick: steps(0, 1, 3, 4, 5, 7),
+    snare: backbeats,
+    hat: eighths,
+  },
+  Blues: {
+    kick: steps(0, 4),
+    snare: backbeats,
+    hat: eighths,
+    shuffleDrums: true,
+  },
 };
 export const bassStyles: Record<string, Pick<Band, "bass" | "movement">> = {
   "Two roots": { bass: steps(0, 4) },
@@ -31,6 +43,9 @@ export const bassStyles: Record<string, Pick<Band, "bass" | "movement">> = {
   "Driving eighths": { bass: eighths },
   Syncopated: { bass: steps(0, 3, 5, 7) },
   "Octave bounce": { bass: steps(0, 1, 3, 4, 5, 7), movement: "octave" },
+  Grunge: { bass: steps(0, 3, 5) },
+  "Heavy rock": { bass: steps(0, 1, 3, 4, 5, 7) },
+  Blues: { bass: eighths, movement: "boogie" },
 };
 export const backbeat: Band = {
   ...bassStyles["Two roots"],
@@ -62,16 +77,24 @@ export function compileBand(song: Song, pattern: Band, bpm: number) {
         const pitch = 28 + ((root + 8) % 12);
         for (let step = 0; step < 8; step++) {
           const tick = start + i * barTicks + step * eighth;
+          // In a shuffle the offbeat lands on the last eighth-note triplet.
+          const shuffled = tick + (step % 2 ? ticksPerBeat / 6 : 0);
           if (pattern.bass[step]) {
             let note = pitch;
-            if (pattern.movement === "fifth" && step >= 4)
-              note += chord?.quality === "dim" ? 6 : 7;
+            const fifth = chord?.quality === "dim" ? 6 : 7;
+            if (pattern.movement === "fifth" && step >= 4) note += fifth;
             if (pattern.movement === "octave" && step % 2) note += 12;
-            bass.push({ tick, pitch: note });
+            const boogie = pattern.movement === "boogie";
+            if (boogie) note += [0, fifth, 9, fifth][Math.floor(step / 2)];
+            bass.push({ tick: boogie ? shuffled : tick, pitch: note });
           }
           for (const lane of drums)
             if (pattern[lane][step])
-              hits.push({ tick, lane, velocity: step % 2 ? 0.65 : 1 });
+              hits.push({
+                tick: pattern.shuffleDrums ? shuffled : tick,
+                lane,
+                velocity: step % 2 ? 0.65 : 1,
+              });
         }
       }
     }

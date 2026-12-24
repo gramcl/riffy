@@ -12,6 +12,41 @@ import {
 import { schedule } from "./timing";
 import { backbeat, bassStyles, drumStyles, compileBand } from "./band";
 
+test("rock accents and independent blues shuffles stay inside the bar", () => {
+  const part = section("Verse", {
+    kind: "chords",
+    id: "a",
+    bars: [bar("E7"), bar("A7")],
+  });
+  const song = { sections: [part], order: [occurrence(part)] };
+  const groove = (bass: string, drums = bass) =>
+    compileBand(song, { ...bassStyles[bass], ...drumStyles[drums] }, 96);
+  const grunge = groove("Grunge");
+  expect(
+    grunge.hits.filter((h) => h.lane === "snare").map((h) => h.tick),
+  ).toEqual([960, 2880]);
+  expect(grunge.bass.slice(0, 3).map((n) => n.tick)).toEqual([0, 720, 1200]);
+  const heavy = groove("Heavy rock");
+  expect(heavy.bass.slice(0, 6).map((n) => n.tick)).toEqual([
+    0, 240, 720, 960, 1200, 1680,
+  ]);
+  expect(
+    heavy.hits.filter((h) => h.lane === "kick").map((h) => h.tick),
+  ).toEqual(heavy.bass.map((n) => n.tick));
+  const blues = groove("Blues");
+  expect(blues.bass.slice(0, 9).map((n) => n.tick)).toEqual([
+    0, 320, 480, 800, 960, 1280, 1440, 1760, 1920,
+  ]);
+  expect(blues.bass.slice(0, 9).map((n) => n.pitch)).toEqual([
+    28, 28, 35, 35, 37, 37, 35, 35, 33,
+  ]);
+  expect(blues.hits.filter((h) => h.lane === "hat").map((h) => h.tick)).toEqual(
+    blues.bass.map((n) => n.tick),
+  );
+  expect(groove("Heavy rock", "Blues").bass).toEqual(heavy.bass);
+  expect(groove("Blues", "Heavy rock").hits).toEqual(heavy.hits);
+});
+
 test("bass intervals follow each chord while the drum groove stays independent", () => {
   const part = section("Verse", {
     kind: "chords",
